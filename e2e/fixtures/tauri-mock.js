@@ -71,6 +71,8 @@
     ['Q4 2026 nacrt.pdf', 'file', 388_120, 3],
   ]);
   add(local, 'local', `${HOME}/Downloads`, [['ponuda-kupac.pdf', 'file', 220_311, 0.05]]);
+  // Same name as a file in the bucket root: dropping it there asks what to do.
+  add(local, 'local', `${HOME}/Desktop`, [['katalog-2026.pdf', 'file', 16_204_118, 0.1]]);
 
   const CONNECTION = {
     id: 'c1',
@@ -168,19 +170,39 @@
     emit('transfer://update', { ...t });
   }
 
+  // Screenshots set this to see transfers in flight: two at a time, 400 KB/s each.
+  const slow = window.__ODIN_MOCK_SLOW_TRANSFERS__ === true;
+  const waiting = [];
+  /** Final target of each transfer; shown only once it runs. */
+  const finalTargets = new Map();
+  let running = 0;
+
   function runTransfer(t) {
+    if (t.state.status !== 'queued') return;
+    if (slow && running >= 2) {
+      waiting.push(t);
+      return;
+    }
+    running++;
+    t.target = finalTargets.get(t.id) ?? t.target;
     t.state = { status: 'running' };
     emit('transfer://update', { ...t });
     const step = () => {
-      if (t.state.status !== 'running') return;
-      t.transferred = Math.min(t.total, t.transferred + t.total / 8);
-      if (t.transferred >= t.total) finishTransfer(t);
-      else {
+      if (t.state.status !== 'running') {
+        running--;
+        return;
+      }
+      t.transferred = Math.min(t.total, t.transferred + (slow ? 100_000 : t.total / 8));
+      if (t.transferred >= t.total) {
+        running--;
+        finishTransfer(t);
+        while (waiting.length > 0 && running < 2) runTransfer(waiting.shift());
+      } else {
         emit('transfer://update', { ...t });
-        setTimeout(step, 120);
+        setTimeout(step, slow ? 250 : 120);
       }
     };
-    setTimeout(step, 120);
+    setTimeout(step, slow ? 250 : 120);
   }
 
   function enqueue(request) {
@@ -199,23 +221,27 @@
         : source.source.type === 's3'
           ? 'download'
           : 'copy';
+    const find = (location) =>
+      (mapFor(location.source).get(parentKey(location.source, location.path)) ?? []).find(
+        (e) => e.path === location.path,
+      ) ?? null;
     const t = {
       id: `t${nextTransfer++}`,
       kind,
       name,
       source,
-      target,
-      total: 4_200_000,
+      // Like the backend: the folder until the transfer starts, then the file.
+      target: targetDir,
+      total: find(source)?.size ?? 4_200_000,
       transferred: 0,
       state: { status: 'queued' },
     };
     transfers.set(t.id, t);
-    const exists = (mapFor(target.source).get(parentKey(target.source, target.path)) ?? []).some(
-      (e) => e.path === target.path,
-    );
+    finalTargets.set(t.id, target);
+    const existing = find(target);
     setTimeout(() => {
-      if (exists) {
-        t.state = { status: 'conflict', existing: target.path };
+      if (existing) {
+        t.state = { status: 'conflict', existing, incoming: find(source) };
         emit('transfer://update', { ...t });
       } else runTransfer(t);
     }, 50);
@@ -234,8 +260,13 @@
       { kind: 'drive', label: 'Macintosh HD', path: '/' },
     ],
     list_dir: ({ source, path, onBatch }) => {
-      const key = source.type === 'local' ? path : path;
-      const list = mapFor(source).get(key);
+      if (source.type === 's3' && path === 'Računovodstvo/') {
+        throw err(
+          'permission_denied',
+          'AccessDenied (403): s3:ListBucket on arhiva/Računovodstvo/',
+        );
+      }
+      const list = mapFor(source).get(path);
       if (!list) throw err('not_found', `${path}: no such directory`);
       const batches = [];
       for (let i = 0; i < list.length; i += 500) batches.push(list.slice(i, i + 500));
@@ -301,8 +332,10 @@
         if (policy === 'keepBoth') {
           const dot = t.name.lastIndexOf('.');
           t.name = dot > 0 ? `${t.name.slice(0, dot)} (1)${t.name.slice(dot)}` : `${t.name} (1)`;
-          t.target = { ...t.target, path: t.target.path.replace(/[^/]+$/, t.name) };
+          const final = finalTargets.get(t.id);
+          finalTargets.set(t.id, { ...final, path: final.path.replace(/[^/]+$/, t.name) });
         }
+        t.state = { status: 'queued' };
         runTransfer(t);
       }
       return null;

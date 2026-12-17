@@ -2,6 +2,7 @@ import { fs, toAppError, type AppError, type FileEntry, type Location } from '#l
 import { i18n } from '#lib/i18n/index.svelte.ts';
 import { locationKey, parentOf, sameLocation } from '#lib/utils/paths.ts';
 import { fold } from '#lib/utils/text.ts';
+import { connections } from './connections.svelte';
 import { settings } from './settings.svelte';
 import { comparator, mergeSorted, type Comparator } from './sorting';
 
@@ -50,7 +51,9 @@ class Explorer {
   #refreshTimer: ReturnType<typeof setTimeout> | undefined;
   #foldedNames = new WeakMap<FileEntry, string>();
 
-  #cmp = $derived(comparator(settings.sortKey, settings.sortDir, i18n.collator));
+  #cmp = $derived(
+    comparator(settings.sortKey, settings.sortDir, i18n.collator, (k) => i18n.t(`kinds.${k}`)),
+  );
 
   /** All entries, sorted by the current sort settings. */
   entries = $derived.by(() => {
@@ -197,6 +200,8 @@ class Explorer {
       this.#remember(key, sorted);
       if (keepSelection) this.#pruneSelection();
       this.#applyPendingFocus();
+      if (location.source.type === 's3')
+        connections.setReachable(location.source.connectionId, true);
     } catch (err) {
       if (!current()) return;
       const error = toAppError(err);
@@ -204,6 +209,9 @@ class Explorer {
       this.#cache.delete(key);
       this.#setItems([], this.#cmp);
       this.error = error;
+      if (location.source.type === 's3' && error.code === 'network') {
+        connections.setReachable(location.source.connectionId, false);
+      }
     } finally {
       if (current()) {
         this.loading = false;

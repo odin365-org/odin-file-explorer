@@ -5,6 +5,7 @@
 import {
   fs,
   system,
+  toAppError,
   type FileEntry,
   type Location,
   type S3ConnectionConfig,
@@ -57,7 +58,13 @@ export async function download(entries: FileEntry[]) {
   if (!target) return [];
   const sources = files.map((e) => ({ source: location.source, path: e.path }));
   const started = await transfers.start(sources, target, onError);
-  if (started.length > 0) ui.notify('transfers.started', { count: started.length });
+  if (started.length > 0) {
+    ui.notify(
+      'transfers.downloadStarted',
+      { count: started.length },
+      { icon: 'download', action: showTransfers },
+    );
+  }
   return started;
 }
 
@@ -67,8 +74,19 @@ export async function bringIn(localPaths: string[]): Promise<void> {
   if (!location || localPaths.length === 0) return;
   const sources = localPaths.map((path) => ({ source: { type: 'local' as const }, path }));
   const started = await transfers.start(sources, location, onError);
-  if (started.length > 0) ui.notify('transfers.started', { count: started.length });
+  if (started.length > 0) {
+    ui.notify(
+      'transfers.started',
+      { count: started.length },
+      { icon: 'upload', action: showTransfers },
+    );
+  }
 }
+
+const showTransfers = {
+  label: 'toast.show',
+  run: () => (ui.transfersOpen = true),
+} as const;
 
 export async function upload(): Promise<void> {
   const paths = await system.pickFiles(i18n.t('commands.file.upload'));
@@ -84,7 +102,7 @@ export async function deleteSelected(): Promise<void> {
     return;
   }
   const { done, errors } = await explorer.delete(entries);
-  if (done > 0) ui.notify('toast.trashed', { count: done });
+  if (done > 0) ui.notify('toast.trashed', { count: done }, { icon: 'trash' });
   errors.forEach(onError);
 }
 
@@ -92,7 +110,7 @@ export async function deleteSelected(): Promise<void> {
 export async function deleteConfirmed(location: Location, entries: FileEntry[]): Promise<void> {
   if (!sameLocation(location, explorer.location)) return;
   const { done, errors } = await explorer.delete(entries);
-  if (done > 0) ui.notify('toast.deleted', { count: done });
+  if (done > 0) ui.notify('toast.deleted', { count: done }, { icon: 'trash' });
   errors.forEach(onError);
 }
 
@@ -119,8 +137,10 @@ export function displayPath(location: Location, path: string): string {
   return `s3://${connection.bucket}/${root ? `${root}/` : ''}${path}`;
 }
 
-export async function copyText(text: string): Promise<void> {
-  await system.writeClipboard(text);
+/** Copy an error's technical details, for a bug report or an admin. */
+export async function copyErrorDetails(details: string): Promise<void> {
+  await system.writeClipboard(details);
+  ui.notify('toast.detailsCopied', undefined, { icon: 'copy' });
 }
 
 export async function copyPath(): Promise<void> {
@@ -129,7 +149,8 @@ export async function copyPath(): Promise<void> {
   const text = explorer.selected.map((e) => displayPath(location, e.path)).join('\n');
   if (!text) return;
   await system.writeClipboard(text);
-  ui.notify('toast.copied');
+  const lines = text.split('\n');
+  ui.notify('toast.copied', { path: lines.length > 1 ? `${lines[0]} …` : text }, { icon: 'copy' });
 }
 
 /** Navigate to a path typed in the location field, within the current source. */
@@ -154,16 +175,25 @@ export function goTo(text: string): void {
 }
 
 export async function testConnection(connection: S3ConnectionConfig): Promise<void> {
-  await connections.test({ ...connection, secretAccessKey: null }, connection.id);
-  ui.notify('toast.connectionOk');
+  const started = performance.now();
+  try {
+    await connections.test({ ...connection, secretAccessKey: null }, connection.id);
+  } catch (err) {
+    if (toAppError(err).code === 'network') connections.setReachable(connection.id, false);
+    throw err;
+  }
+  connections.setReachable(connection.id, true);
+  const ms = Math.round(performance.now() - started);
+  ui.notify('toast.connectionOk', { name: connection.name, ms }, { icon: 'ok' });
 }
 
 export async function removeConnection(id: string): Promise<void> {
+  const name = connections.name(id);
   await connections.remove(id);
   explorer.forgetSource(id);
   const location = explorer.location;
   if (location?.source.type === 's3' && location.source.connectionId === id) goHome();
-  ui.notify('toast.connectionRemoved');
+  ui.notify('toast.connectionRemoved', { name }, { icon: 'trash' });
 }
 
 export function goHome(): void {
@@ -174,5 +204,5 @@ export function goHome(): void {
 export async function checkForUpdates(): Promise<void> {
   const update = await updates.check();
   if (update) ui.open({ kind: 'update' });
-  else ui.notify('settings.upToDate');
+  else ui.notify('settings.upToDate', undefined, { icon: 'ok' });
 }

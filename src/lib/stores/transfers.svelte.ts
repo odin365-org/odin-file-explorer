@@ -14,12 +14,20 @@ const isFinished = (t: TransferInfo) => !isActive(t) && !isConflict(t);
 
 type FinishedListener = (info: TransferInfo) => void;
 
+/** Ignore samples closer than this; progress events can arrive in bursts. */
+const RATE_SAMPLE_MS = 250;
+/** Weight of the newest sample in the smoothed speed. */
+const RATE_SMOOTHING = 0.3;
+
 /** Mirror of the backend transfer queue, kept current by backend events. */
 class Transfers {
   #items = $state.raw(new Map<string, TransferInfo>());
   #listening = false;
   #listeners = new Set<FinishedListener>();
   #openWhenDone = new Set<string>();
+  /** Smoothed bytes per second of running transfers. */
+  #rates = $state.raw(new Map<string, number>());
+  #samples = new Map<string, { at: number; bytes: number }>();
 
   /** Newest first. */
   list = $derived([...this.#items.values()].reverse());
@@ -63,15 +71,44 @@ class Transfers {
     return this.#openWhenDone.delete(id);
   }
 
+  /** Bytes per second of a running transfer, once there is enough to tell. */
+  rate(id: string): number | null {
+    return this.#rates.get(id) ?? null;
+  }
+
   #upsert(info: TransferInfo): void {
     const previous = this.#items.get(info.id);
     const next = new Map(this.#items);
     next.set(info.id, info);
     this.#items = next;
+    this.#trackRate(info);
     if (isFinished(info) && (!previous || !isFinished(previous))) {
       for (const listener of this.#listeners) listener(info);
       if (info.state.status !== 'done') this.#openWhenDone.delete(info.id);
     }
+  }
+
+  #trackRate(info: TransferInfo, now = performance.now()): void {
+    if (info.state.status !== 'running') {
+      this.#samples.delete(info.id);
+      if (this.#rates.has(info.id)) {
+        const rates = new Map(this.#rates);
+        rates.delete(info.id);
+        this.#rates = rates;
+      }
+      return;
+    }
+    const last = this.#samples.get(info.id);
+    if (!last) {
+      this.#samples.set(info.id, { at: now, bytes: info.transferred });
+      return;
+    }
+    if (now - last.at < RATE_SAMPLE_MS) return;
+    this.#samples.set(info.id, { at: now, bytes: info.transferred });
+    const sample = Math.max(0, info.transferred - last.bytes) / ((now - last.at) / 1000);
+    const previous = this.#rates.get(info.id);
+    const rate = previous === undefined ? sample : previous + RATE_SMOOTHING * (sample - previous);
+    this.#rates = new Map(this.#rates).set(info.id, rate);
   }
 
   /** Queue one transfer per source file into `targetDir`. Returns the started transfers. */

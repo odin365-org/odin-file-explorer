@@ -14,20 +14,23 @@
   const toolbar = commands.filter((c) => c.surfaces.includes('toolbar'));
   const navigation = toolbar.filter((c) => c.group === 'nav');
   const fileActions = toolbar.filter((c) => c.group !== 'nav');
+
+  let moreOpen = $state(false);
 </script>
 
-<header class="toolbar">
-  <div class="group">
+<div class="toolbar" role="toolbar" aria-label={i18n.t('toolbar.label')}>
+  <div class="tb-group">
     {#each navigation as cmd (cmd.id)}<CommandButton id={cmd.id} />{/each}
   </div>
   <Breadcrumbs />
-  <div class="group">
+  <div class="tb-group">
     {#each fileActions as cmd (cmd.id)}<CommandButton id={cmd.id} />{/each}
   </div>
+  <span class="tb-sep" aria-hidden="true"></span>
   <SearchField />
-  <DropdownMenu.Root onOpenChange={(open) => (ui.menuOpen = open)}>
+  <DropdownMenu.Root bind:open={moreOpen} onOpenChange={(open) => (ui.menuOpen = open)}>
     <DropdownMenu.Trigger
-      class="more"
+      class="btn-icon {moreOpen ? 'is-on' : ''}"
       aria-label={i18n.t('toolbar.more')}
       title={i18n.t('toolbar.more')}
     >
@@ -39,39 +42,4 @@
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
   </DropdownMenu.Root>
-</header>
-
-<style>
-  .toolbar {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    height: var(--toolbar-h);
-    flex-shrink: 0;
-    padding: 0 var(--space-2);
-    border-bottom: 1px solid var(--border);
-    background: var(--bg-window);
-  }
-  .group {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    flex-shrink: 0;
-  }
-  .toolbar :global(.more) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--control-md);
-    height: var(--control-md);
-    border: 0;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--fg-muted);
-  }
-  .toolbar :global(.more:hover),
-  .toolbar :global(.more[data-state='open']) {
-    background: var(--bg-hover);
-    color: var(--fg);
-  }
-</style>
+</div>

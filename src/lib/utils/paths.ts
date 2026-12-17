@@ -67,3 +67,14 @@ export function baseName(path: string): string {
   const parts = path.split(/[\\/]/).filter(Boolean);
   return parts[parts.length - 1] ?? path;
 }
+
+const DOUBLE_EXTENSIONS = ['.tar.gz', '.tar.bz2', '.tar.xz', '.tar.zst', '.tar.lz4'];
+
+/** Name for the n-th "keep both" copy, as the backend makes it: `report.pdf` -> `report (1).pdf`. */
+export function numberedName(name: string, n: number): string {
+  const lower = name.toLowerCase();
+  const double = DOUBLE_EXTENSIONS.find((ext) => lower.endsWith(ext) && lower.length > ext.length);
+  const dot = name.lastIndexOf('.');
+  const split = double ? name.length - double.length : dot > 0 ? dot : -1;
+  return split < 0 ? `${name} (${n})` : `${name.slice(0, split)} (${n})${name.slice(split)}`;
+}

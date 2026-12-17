@@ -11,4 +11,4 @@
 </script>
 
 <!-- One stroke width for every icon in the app (docs/DESIGN.md). -->
-<Glyph class="icon icon-{size} {className}" strokeWidth={1.75} aria-hidden="true" />
+<Glyph class="ic icon icon-{size} {className}" strokeWidth={1.75} aria-hidden="true" />

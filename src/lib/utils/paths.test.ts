@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Location } from '#lib/api/index.ts';
-import { baseName, crumbs, parentOf } from './paths';
+import { baseName, crumbs, numberedName, parentOf } from './paths';
 
 const local = (path: string): Location => ({ source: { type: 'local' }, path });
 const s3 = (path: string): Location => ({ source: { type: 's3', connectionId: 'c1' }, path });
@@ -39,5 +39,12 @@ describe('paths', () => {
     expect(baseName('/a/b.txt')).toBe('b.txt');
     expect(baseName('folder/sub/')).toBe('sub');
     expect(baseName('C:\\x\\y')).toBe('y');
+  });
+
+  it('numbers "keep both" copies like the backend', () => {
+    expect(numberedName('report.pdf', 1)).toBe('report (1).pdf');
+    expect(numberedName('backup.tar.gz', 2)).toBe('backup (2).tar.gz');
+    expect(numberedName('.zshrc', 1)).toBe('.zshrc (1)');
+    expect(numberedName('README', 3)).toBe('README (3)');
   });
 });

@@ -10,6 +10,8 @@ class Updates {
   available = $state.raw<AvailableUpdate | null>(null);
   /** Download progress while installing, 0..1. */
   progress = $state(0);
+  /** When the last check finished, epoch ms. */
+  checkedAt = $state<number | null>(null);
 
   async loadVersion(): Promise<void> {
     this.version = await system.appVersion();
@@ -20,6 +22,7 @@ class Updates {
     try {
       this.available = await system.checkForUpdate();
       this.status = this.available ? 'available' : 'current';
+      this.checkedAt = Date.now();
       return this.available;
     } catch (err) {
       this.status = 'idle';

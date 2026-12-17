@@ -1,20 +1,18 @@
 <script lang="ts">
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import Cloud from '@lucide/svelte/icons/cloud';
+  import HardDrive from '@lucide/svelte/icons/hard-drive';
+  import House from '@lucide/svelte/icons/house';
   import { actions } from '#lib/commands/index.ts';
   import { i18n } from '#lib/i18n/index.svelte.ts';
-  import { connections } from '#lib/stores/connections.svelte.ts';
   import { explorer } from '#lib/stores/explorer.svelte.ts';
   import { ui } from '#lib/stores/ui.svelte.ts';
-  import { crumbs } from '#lib/utils/paths.ts';
+  import { namedCrumbs } from '#lib/stores/names.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
   const location = $derived(explorer.location);
-  const items = $derived.by(() => {
-    if (!location) return [];
-    const root =
-      location.source.type === 's3' ? connections.name(location.source.connectionId) : '';
-    return crumbs(location, root);
-  });
+  const items = $derived(location ? namedCrumbs(location) : []);
+  const icons = { home: House, drive: HardDrive, cloud: Cloud };
 
   let input = $state<HTMLInputElement>();
   let text = $state('');
@@ -47,7 +45,7 @@
 
 {#if ui.editingLocation}
   <input
-    class="location"
+    class="input location"
     bind:this={input}
     bind:value={text}
     aria-label={i18n.t('location.label')}
@@ -67,66 +65,26 @@
     }}
   >
     {#each items as crumb, index (crumb.path)}
-      {#if index > 0}<Icon icon={ChevronRight} size="sm" class="sep" />{/if}
+      {@const last = index === items.length - 1}
+      {#if index > 0}<Icon icon={ChevronRight} size="sm" class="crumb-sep" />{/if}
       <button
         class="crumb"
-        aria-current={index === items.length - 1 ? 'location' : undefined}
+        class:is-last={last}
+        aria-current={last ? 'location' : undefined}
+        title={crumb.label}
         onclick={() => location && explorer.navigate({ source: location.source, path: crumb.path })}
       >
-        {crumb.label}
+        {#if crumb.icon}<Icon icon={icons[crumb.icon]} size="sm" />{/if}
+        <span>{crumb.label}</span>
       </button>
     {/each}
   </nav>
 {/if}
 
 <style>
-  .crumbs,
   .location {
     flex: 1;
     min-width: 0;
     height: var(--control-md);
-  }
-  .crumbs {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    overflow: hidden;
-    padding: 0 var(--space-1);
-    border-radius: var(--radius-md);
-  }
-  .crumbs :global(.sep) {
-    color: var(--fg-disabled);
-  }
-  .crumb {
-    flex-shrink: 1;
-    min-width: 0;
-    max-width: 240px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    height: var(--control-sm);
-    padding: 0 var(--space-1);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--fg-muted);
-  }
-  .crumb:hover {
-    background: var(--bg-hover);
-    color: var(--fg);
-  }
-  .crumb[aria-current='location'] {
-    flex-shrink: 0;
-    color: var(--fg);
-    font-weight: var(--weight-semibold);
-  }
-  .location {
-    padding: 0 var(--space-2);
-    border: 1px solid var(--accent);
-    border-radius: var(--radius-md);
-    background: var(--bg-input);
-    box-shadow: 0 0 0 3px var(--focus-halo);
-    font-family: var(--font-mono);
-    font-size: var(--text-sm);
   }
 </style>

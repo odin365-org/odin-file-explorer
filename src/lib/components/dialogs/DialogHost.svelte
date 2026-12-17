@@ -21,7 +21,7 @@
 {:else if dialog?.kind === 'confirmRemoveConnection'}
   <ConfirmRemoveConnectionDialog id={dialog.id} name={dialog.name} />
 {:else if dialog?.kind === 'settings'}
-  <SettingsDialog />
+  <SettingsDialog tab={dialog.tab} />
 {:else if dialog?.kind === 'update'}
   <UpdateDialog />
 {:else if !ui.paletteOpen}

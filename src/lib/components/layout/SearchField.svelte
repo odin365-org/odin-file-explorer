@@ -30,12 +30,13 @@
   }
 </script>
 
-<div class="search">
+<label class="search">
   <Icon icon={Search} size="sm" />
   <input
     bind:this={input}
     bind:value={explorer.filter}
-    type="search"
+    type="text"
+    role="searchbox"
     placeholder={i18n.t('toolbar.filter')}
     aria-label={i18n.t('toolbar.filter')}
     disabled={!explorer.location || explorer.error !== null}
@@ -45,7 +46,7 @@
   />
   {#if explorer.filter}
     <button
-      class="clear"
+      class="btn-icon sm"
       aria-label={i18n.t('toolbar.clearFilter')}
       title={i18n.t('toolbar.clearFilter')}
       onclick={() => {
@@ -56,55 +57,4 @@
       <Icon icon={X} size="sm" />
     </button>
   {/if}
-</div>
-
-<style>
-  .search {
-    position: relative;
-    display: flex;
-    align-items: center;
-    width: 200px;
-    flex-shrink: 0;
-    height: var(--control-md);
-    color: var(--fg-subtle);
-  }
-  .search > :global(.icon) {
-    position: absolute;
-    left: var(--space-2);
-    pointer-events: none;
-  }
-  input {
-    width: 100%;
-    height: 100%;
-    padding: 0 var(--space-6) 0 var(--space-6);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--bg-input);
-    color: var(--fg);
-  }
-  input::-webkit-search-cancel-button {
-    display: none;
-  }
-  input:focus-visible {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--focus-halo);
-  }
-  .clear {
-    position: absolute;
-    right: 2px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--control-sm);
-    height: var(--control-sm);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--fg-subtle);
-  }
-  .clear:hover {
-    background: var(--bg-hover);
-    color: var(--fg);
-  }
-</style>
+</label>

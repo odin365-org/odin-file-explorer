@@ -1,17 +1,21 @@
 <script lang="ts">
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
-  import CloudUpload from '@lucide/svelte/icons/cloud-upload';
+  import Folder from '@lucide/svelte/icons/folder';
   import LoaderCircle from '@lucide/svelte/icons/loader-circle';
+  import Lock from '@lucide/svelte/icons/lock';
+  import Search from '@lucide/svelte/icons/search';
+  import Upload from '@lucide/svelte/icons/upload';
+  import WifiOff from '@lucide/svelte/icons/wifi-off';
   import { drop } from '#lib/boot.svelte.ts';
   import { actions, command, run } from '#lib/commands/index.ts';
   import { i18n } from '#lib/i18n/index.svelte.ts';
   import { connections } from '#lib/stores/connections.svelte.ts';
   import { explorer } from '#lib/stores/explorer.svelte.ts';
-  import { baseName } from '#lib/utils/paths.ts';
-  import Button from '../ui/Button.svelte';
+  import { folderName } from '#lib/stores/names.svelte.ts';
+  import { ui } from '#lib/stores/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
 
-  /** Empty, loading, error and drop-zone states share the content area. */
+  /** Empty, loading, error and drop states share the content area, over the list. */
   let { count }: { count: number } = $props();
 
   // Only show "Loading…" when a folder takes a moment; fast folders never flash it.
@@ -25,106 +29,94 @@
     return () => clearTimeout(timer);
   });
 
-  const target = $derived.by(() => {
-    const location = explorer.location;
-    if (!location) return '';
-    if (location.source.type === 's3' && !location.path) {
-      return connections.name(location.source.connectionId);
+  const location = $derived(explorer.location);
+  const connection = $derived(
+    location?.source.type === 's3' ? connections.byId(location.source.connectionId) : undefined,
+  );
+  const upload = command('file.upload');
+
+  /** What an error means here, in words; S3 errors name the connection or server. */
+  const errorBody = $derived.by(() => {
+    const error = explorer.error;
+    if (!error) return '';
+    if (connection && error.code === 'permission_denied') {
+      return i18n.t('errors.permissionS3', { connection: connection.name });
     }
-    return baseName(location.path) || location.path;
+    if (connection && error.code === 'network') {
+      return i18n.t('errors.networkS3', { endpoint: connection.endpoint ?? connection.name });
+    }
+    return i18n.t(`errors.${error.code}`);
   });
 </script>
 
-{#if drop.paths && explorer.location}
-  <div class="state drop" role="status">
-    <Icon icon={CloudUpload} size="xl" />
-    <p>
-      {i18n.t(explorer.location.source.type === 's3' ? 'dropzone.upload' : 'dropzone.copy', {
-        target,
+{#if drop.paths && location}
+  <div class="drop" role="status">
+    <Icon icon={Upload} size="lg" />
+    <span>
+      {i18n.t(location.source.type === 's3' ? 'dropzone.upload' : 'dropzone.copy', {
+        target: folderName(location),
       })}
-    </p>
-  </div>
-{:else if explorer.error}
-  {@const error = explorer.error}
-  <div class="state error" role="alert">
-    <Icon icon={CircleAlert} size="xl" />
-    <p class="title">{i18n.t('list.error')}</p>
-    <p>{i18n.t(`errors.${error.code}`)}</p>
-    <code>{error.code}: {error.message}</code>
-    <div class="actions">
-      <Button variant="primary" onclick={() => run(command('nav.refresh'))}>
-        {i18n.t('list.retry')}
-      </Button>
-      <Button onclick={() => actions.copyText(`${error.code}: ${error.message}`)}>
-        {i18n.t('errors.copyDetails')}
-      </Button>
-    </div>
-  </div>
-{:else if count === 0 && explorer.loading && slow}
-  <div class="state quiet" role="status">
-    <Icon icon={LoaderCircle} class="spin" />
-    <p>{i18n.t('list.loading')}</p>
-  </div>
-{:else if count === 0 && !explorer.loading && explorer.location}
-  <div class="state quiet" role="status">
-    <p>
-      {explorer.filter
-        ? i18n.t('list.noMatches', { query: explorer.filter })
-        : i18n.t('list.empty')}
-    </p>
+    </span>
   </div>
 {/if}
 
-<style>
-  .state {
-    position: absolute;
-    inset: var(--row-h) 0 0 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-2);
-    padding: var(--space-6);
-    text-align: center;
-    color: var(--fg-muted);
-  }
-  .quiet {
-    pointer-events: none;
-  }
-  p {
-    margin: 0;
-    max-width: 420px;
-  }
-  .title {
-    color: var(--fg);
-    font-weight: var(--weight-semibold);
-  }
-  .error :global(.icon) {
-    color: var(--danger-fg);
-  }
-  code {
-    max-width: 520px;
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--fg-subtle);
-    user-select: text;
-    -webkit-user-select: text;
-    overflow-wrap: anywhere;
-  }
-  .actions {
-    display: flex;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
-  }
-  .error {
-    background: var(--bg-window);
-  }
-  .drop {
-    margin: var(--space-2);
-    border: 2px dashed var(--accent);
-    border-radius: var(--radius-lg);
-    background: var(--accent-subtle);
-    color: var(--accent-fg);
-    pointer-events: none;
-  }
-</style>
+{#if explorer.error}
+  {@const error = explorer.error}
+  {@const details = `${error.code}: ${error.message}`}
+  <div class="state" role="alert">
+    {#if error.code === 'permission_denied'}
+      <Icon icon={Lock} size="xl" class="state-ic is-danger" />
+    {:else if error.code === 'network'}
+      <Icon icon={WifiOff} size="xl" class="state-ic is-warn" />
+    {:else}
+      <Icon icon={CircleAlert} size="xl" class="state-ic is-danger" />
+    {/if}
+    <h2>{i18n.t(`errorTitles.${error.code}`)}</h2>
+    <p>{errorBody}</p>
+    <span class="code" title={details}>{details}</span>
+    <div class="state-actions">
+      <button class="btn" onclick={() => run(command('nav.refresh'))}>
+        {i18n.t('list.retry')}
+      </button>
+      {#if connection && error.code === 'network'}
+        <button
+          class="btn btn-ghost"
+          onclick={() => ui.open({ kind: 'connection', id: connection.id })}
+        >
+          {i18n.t('list.editConnection')}
+        </button>
+      {:else}
+        <button class="btn btn-ghost" onclick={() => actions.copyErrorDetails(details)}>
+          {i18n.t('errors.copyDetails')}
+        </button>
+      {/if}
+    </div>
+  </div>
+{:else if count === 0 && explorer.loading && slow}
+  <div class="state" role="status">
+    <Icon icon={LoaderCircle} size="xl" class="state-ic spin" />
+    <p>{i18n.t('list.loading')}</p>
+  </div>
+{:else if count === 0 && !explorer.loading && location}
+  <div class="state" role="status">
+    {#if explorer.filter}
+      <Icon icon={Search} size="xl" class="state-ic" />
+      <h2>{i18n.t('list.noResultsTitle')}</h2>
+      <p>{i18n.t('list.noResults', { query: explorer.filter })}</p>
+      <div class="state-actions">
+        <button class="btn" onclick={() => (explorer.filter = '')}>
+          {i18n.t('list.clearSearch')}
+        </button>
+      </div>
+    {:else}
+      <Icon icon={Folder} size="xl" class="state-ic" />
+      <h2>{i18n.t('list.emptyTitle')}</h2>
+      <p>{i18n.t(connection ? 'list.emptyS3' : 'list.emptyLocal')}</p>
+      {#if connection && upload.enabled({})}
+        <div class="state-actions">
+          <button class="btn" onclick={() => run(upload)}>{i18n.t(upload.label({}))}</button>
+        </div>
+      {/if}
+    {/if}
+  </div>
+{/if}

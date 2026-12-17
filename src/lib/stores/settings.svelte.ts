@@ -1,27 +1,16 @@
 import type { LanguagePreference } from '#lib/i18n/index.svelte.ts';
 
-export type SortKey = 'name' | 'size' | 'modified';
+export type SortKey = 'name' | 'size' | 'modified' | 'kind';
 export type SortDir = 'asc' | 'desc';
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type Density = 'standard' | 'compact';
-export const ACCENTS = [
-  'system',
-  'blue',
-  'purple',
-  'pink',
-  'red',
-  'orange',
-  'yellow',
-  'green',
-  'graphite',
-] as const;
-export type Accent = (typeof ACCENTS)[number];
 
 interface Persisted {
   language: LanguagePreference;
   theme: ThemePreference;
-  accent: Accent;
   density: Density;
+  /** Look for a new version when the app starts. */
+  autoUpdate: boolean;
   showHidden: boolean;
   sortKey: SortKey;
   sortDir: SortDir;
@@ -32,8 +21,8 @@ const STORAGE_KEY = 'odin.settings.v1';
 const defaults: Persisted = {
   language: 'system',
   theme: 'system',
-  accent: 'system',
   density: 'standard',
+  autoUpdate: true,
   showHidden: false,
   sortKey: 'name',
   sortDir: 'asc',
@@ -53,8 +42,8 @@ class Settings {
   #initial = load();
   language = $state<LanguagePreference>(this.#initial.language);
   theme = $state<ThemePreference>(this.#initial.theme);
-  accent = $state<Accent>(this.#initial.accent);
   density = $state<Density>(this.#initial.density);
+  autoUpdate = $state(this.#initial.autoUpdate);
   showHidden = $state(this.#initial.showHidden);
   sortKey = $state<SortKey>(this.#initial.sortKey);
   sortDir = $state<SortDir>(this.#initial.sortDir);
@@ -65,8 +54,8 @@ class Settings {
       const data: Persisted = {
         language: this.language,
         theme: this.theme,
-        accent: this.accent,
         density: this.density,
+        autoUpdate: this.autoUpdate,
         showHidden: this.showHidden,
         sortKey: this.sortKey,
         sortDir: this.sortDir,
@@ -80,7 +69,7 @@ class Settings {
       this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
     } else {
       this.sortKey = key;
-      this.sortDir = key === 'name' ? 'asc' : 'desc';
+      this.sortDir = key === 'name' || key === 'kind' ? 'asc' : 'desc';
     }
   }
 }

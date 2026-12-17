@@ -1,38 +1,84 @@
 <script lang="ts">
   import Download from '@lucide/svelte/icons/download';
-  import FolderOpen from '@lucide/svelte/icons/folder-open';
-  import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import Copy from '@lucide/svelte/icons/copy';
+  import Folder from '@lucide/svelte/icons/folder';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import Upload from '@lucide/svelte/icons/upload';
   import X from '@lucide/svelte/icons/x';
   import { i18n, type MessageKey } from '#lib/i18n/index.svelte.ts';
-  import { explorer } from '#lib/stores/explorer.svelte.ts';
+  import { explorer, type Location } from '#lib/stores/explorer.svelte.ts';
+  import { folderName } from '#lib/stores/names.svelte.ts';
   import { transfers, type TransferInfo } from '#lib/stores/transfers.svelte.ts';
   import { ui } from '#lib/stores/ui.svelte.ts';
   import { parentOf } from '#lib/utils/paths.ts';
-  import Button from '../ui/Button.svelte';
   import Icon from '../ui/Icon.svelte';
 
   const kindIcon = { upload: Upload, download: Download, copy: Copy } as const;
 
-  function stateText(t: TransferInfo): string {
+  type Status = TransferInfo['state']['status'];
+  const live: Status[] = ['queued', 'running', 'conflict'];
+
+  const groups = $derived(
+    [
+      {
+        title: 'transfers.groupActive' as MessageKey,
+        items: transfers.list.filter((t) => live.includes(t.state.status)),
+      },
+      {
+        title: 'transfers.groupDone' as MessageKey,
+        items: transfers.list.filter((t) => !live.includes(t.state.status)),
+      },
+    ].filter((g) => g.items.length > 0),
+  );
+
+  /** Folder the transfer goes to: the target is the folder until the name is resolved. */
+  function destination(t: TransferInfo): Location | null {
+    const s = t.state.status;
+    return s === 'queued' || s === 'conflict' ? t.target : parentOf(t.target);
+  }
+
+  function percent(t: TransferInfo): number {
+    return t.total ? Math.floor((t.transferred / t.total) * 100) : 0;
+  }
+
+  function detail(t: TransferInfo): string {
     const s = t.state;
-    if (s.status === 'running' && t.total !== null) {
-      return i18n.t('transfers.running', {
-        done: i18n.bytes(t.transferred),
-        total: i18n.bytes(t.total),
-      });
+    const size = t.total ?? t.transferred;
+    const dir = destination(t);
+    const to = dir ? ` → ${folderName(dir)}` : '';
+    switch (s.status) {
+      case 'running': {
+        const rate = transfers.rate(t.id);
+        const parts = [
+          t.total === null
+            ? i18n.bytes(t.transferred)
+            : i18n.t('transfers.of', {
+                done: i18n.bytes(t.transferred),
+                total: i18n.bytes(t.total),
+              }),
+        ];
+        if (rate) {
+          parts.push(i18n.t('transfers.speed', { size: i18n.bytes(rate) }));
+          if (t.total !== null) {
+            const left = Math.max(0, t.total - t.transferred) / rate;
+            parts.push(i18n.t('transfers.left', { time: i18n.duration(left) }));
+          }
+        }
+        return parts.join(' · ');
+      }
+      case 'queued':
+        return `${i18n.t('transfers.queued')}${t.total === null ? '' : ` · ${i18n.bytes(t.total)}`}${to}`;
+      case 'conflict':
+        return i18n.t('transfers.conflict');
+      case 'done':
+        return `${i18n.t('transfers.done')} · ${i18n.bytes(size)}${to}`;
+      case 'skipped':
+        return i18n.t('transfers.skipped');
+      case 'cancelled':
+        return `${i18n.t('transfers.cancelled')} · ${i18n.bytes(size)}`;
+      case 'failed':
+        return i18n.t(`errors.${s.error.code}`);
     }
-    if (s.status === 'failed') return i18n.t(`errors.${s.error.code}`);
-    const keys: Record<Exclude<TransferInfo['state']['status'], 'failed'>, MessageKey> = {
-      queued: 'transfers.queued',
-      running: 'transfers.queued',
-      done: 'transfers.done',
-      skipped: 'transfers.skipped',
-      cancelled: 'transfers.cancelled',
-      conflict: 'transfers.conflict',
-    };
-    return i18n.t(keys[s.status]);
   }
 
   function showInFolder(t: TransferInfo) {
@@ -43,161 +89,91 @@
   }
 </script>
 
-<section class="panel" aria-label={i18n.t('transfers.title')}>
-  <header>
-    <h2>{i18n.t('transfers.title')}</h2>
-    <Button
-      variant="ghost"
-      disabled={!transfers.hasFinished}
-      onclick={() => transfers.clearFinished()}
-    >
-      {i18n.t('transfers.clearFinished')}
-    </Button>
-  </header>
+<div class="pop-head">
+  <h2 class="pop-title">{i18n.t('transfers.title')}</h2>
+  <button
+    class="btn btn-ghost"
+    disabled={!transfers.hasFinished}
+    onclick={() => transfers.clearFinished().catch((e) => ui.error(e))}
+  >
+    {i18n.t('transfers.clearFinished')}
+  </button>
+  <button
+    class="btn-icon"
+    aria-label={i18n.t('transfers.close')}
+    title={i18n.t('transfers.close')}
+    onclick={() => (ui.transfersOpen = false)}
+  >
+    <Icon icon={X} />
+  </button>
+</div>
 
-  {#if transfers.list.length === 0}
-    <p class="empty">{i18n.t('transfers.empty')}</p>
-  {:else}
-    <ul>
-      {#each transfers.list as t (t.id)}
-        {@const status = t.state.status}
-        <li data-status={status}>
-          <Icon icon={kindIcon[t.kind]} />
-          <div class="body">
-            <span class="name" title={t.name}>{t.name}</span>
-            {#if status === 'running' && t.total}
-              <span class="progress" aria-hidden="true">
-                <span style:width="{Math.round((t.transferred / t.total) * 100)}%"></span>
-              </span>
-            {/if}
-            <span class="state">{stateText(t)}</span>
+<div class="pop-body">
+  {#each groups as group (group.title)}
+    <div class="grp">{i18n.t(group.title)}</div>
+    {#each group.items as t (t.id)}
+      {@const status = t.state.status}
+      <div class="tr">
+        <Icon icon={kindIcon[t.kind]} class="tr-ic" />
+        <div class="tr-main">
+          <div class="tr-l1">
+            <span class="tr-name" title={t.name}>{t.name}</span>
+            {#if status === 'running' && t.total}<span class="tr-pct">{percent(t)}%</span>{/if}
           </div>
-          {#if status === 'queued' || status === 'running'}
-            <button
-              class="act"
-              aria-label={i18n.t('transfers.cancel')}
-              title={i18n.t('transfers.cancel')}
-              onclick={() => transfers.cancel(t.id).catch((e) => ui.error(e))}
+          {#if status === 'running' || status === 'queued'}
+            <div
+              class="progress"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={percent(t)}
+              aria-label={t.name}
             >
-              <Icon icon={X} size="sm" />
-            </button>
-          {:else if status === 'failed' || status === 'cancelled'}
-            <button
-              class="act"
-              aria-label={i18n.t('transfers.retry')}
-              title={i18n.t('transfers.retry')}
-              onclick={() => transfers.retry(t, (e) => ui.error(e))}
-            >
-              <Icon icon={RotateCw} size="sm" />
-            </button>
-          {:else if status === 'done'}
-            <button
-              class="act"
-              aria-label={i18n.t('transfers.showFolder')}
-              title={i18n.t('transfers.showFolder')}
-              onclick={() => showInFolder(t)}
-            >
-              <Icon icon={FolderOpen} size="sm" />
-            </button>
+              <div style:width="{percent(t)}%"></div>
+            </div>
           {/if}
-        </li>
-      {/each}
-    </ul>
-  {/if}
-</section>
+          <div class="tr-l2" class:is-ok={status === 'done'} class:is-danger={status === 'failed'}>
+            {detail(t)}
+          </div>
+        </div>
+        {#if status === 'queued' || status === 'running'}
+          <button
+            class="btn-icon sm"
+            aria-label={i18n.t('transfers.cancel')}
+            title={i18n.t('transfers.cancel')}
+            onclick={() => transfers.cancel(t.id).catch((e) => ui.error(e))}
+          >
+            <Icon icon={X} size="sm" />
+          </button>
+        {:else if status === 'failed' || status === 'cancelled'}
+          <button
+            class="btn-icon sm"
+            aria-label={i18n.t('transfers.retry')}
+            title={i18n.t('transfers.retry')}
+            onclick={() => transfers.retry(t, (e) => ui.error(e))}
+          >
+            <Icon icon={RotateCw} size="sm" />
+          </button>
+        {:else if status === 'done'}
+          <button
+            class="btn-icon sm"
+            aria-label={i18n.t('transfers.showFolder')}
+            title={i18n.t('transfers.showFolder')}
+            onclick={() => showInFolder(t)}
+          >
+            <Icon icon={Folder} size="sm" />
+          </button>
+        {/if}
+      </div>
+    {/each}
+  {:else}
+    <div class="pal-empty">{i18n.t('transfers.empty')}</div>
+  {/each}
+</div>
 
 <style>
-  .panel {
-    width: 360px;
-    max-height: 420px;
-    display: flex;
-    flex-direction: column;
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
-    border-bottom: 1px solid var(--border);
-  }
-  h2 {
-    margin: 0;
-    font-size: var(--text-md);
-    font-weight: var(--weight-semibold);
-  }
-  .empty {
-    margin: 0;
-    padding: var(--space-6);
-    text-align: center;
-    color: var(--fg-muted);
-  }
-  ul {
-    list-style: none;
-    margin: 0;
-    padding: var(--space-1);
-    overflow-y: auto;
-  }
-  li {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-md);
-  }
-  li > :global(.icon) {
-    color: var(--fg-muted);
-  }
-  .body {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .state {
-    font-size: var(--text-xs);
-    line-height: var(--lh-xs);
-    color: var(--fg-muted);
-    font-variant-numeric: tabular-nums;
-  }
-  li[data-status='failed'] .state {
-    color: var(--danger-fg);
-  }
-  li[data-status='done'] .state {
-    color: var(--success-fg);
-  }
-  .progress {
-    position: relative;
-    height: 4px;
-    overflow: hidden;
-    border-radius: var(--radius-full);
-    background: var(--track);
-  }
-  .progress span {
-    position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: inherit;
-    background: var(--accent);
-    transition: width var(--dur-base) var(--ease);
-  }
-  .act {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--control-sm);
-    height: var(--control-sm);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--fg-muted);
-  }
-  .act:hover {
-    background: var(--bg-hover);
-    color: var(--fg);
+  .pop-title {
+    font-size: inherit;
+    line-height: inherit;
   }
 </style>

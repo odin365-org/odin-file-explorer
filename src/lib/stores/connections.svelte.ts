@@ -10,6 +10,8 @@ export type { S3ConnectionConfig, S3ConnectionInput, S3Provider };
 /** Saved S3 connections. Secrets never reach the frontend. */
 class Connections {
   list = $state.raw<S3ConnectionConfig[]>([]);
+  /** Connections whose server did not answer the last time we tried (sidebar warning). */
+  unreachable = $state.raw<ReadonlySet<string>>(new Set());
 
   async load(): Promise<void> {
     this.list = await api.listConnections();
@@ -21,6 +23,15 @@ class Connections {
 
   name(id: string): string {
     return this.byId(id)?.name ?? id;
+  }
+
+  /** Record whether the server answered, after a listing or a test. */
+  setReachable(id: string, reachable: boolean): void {
+    if (this.unreachable.has(id) !== reachable) return;
+    const next = new Set(this.unreachable);
+    if (reachable) next.delete(id);
+    else next.add(id);
+    this.unreachable = next;
   }
 
   async save(input: S3ConnectionInput, id: string | null): Promise<S3ConnectionConfig> {

@@ -12,103 +12,52 @@
   const selectedSize = $derived(
     explorer.selected.reduce((sum, e) => sum + (e.kind === 'file' ? (e.size ?? 0) : 0), 0),
   );
-  const active = $derived(transfers.active.length);
+  // Transfers waiting for a conflict decision are still in progress.
+  const active = $derived(transfers.active.length + transfers.conflicts.length);
+  const percent = $derived(Math.round(transfers.progress * 100));
+  const label = $derived.by(() => {
+    if (active > 0) return `${i18n.t('transfers.active', { count: active })} · ${percent}%`;
+    return transfers.list.length > 0 ? i18n.t('transfers.allDone') : i18n.t('transfers.title');
+  });
 </script>
 
 <footer class="statusbar">
-  <div class="info" role="status">
-    {#if explorer.loading}<Icon icon={LoaderCircle} size="sm" class="spin" />{/if}
+  <div class="sb-left" role="status">
     <span>{i18n.t('status.items', { count: explorer.visible.length })}</span>
     {#if explorer.selected.length > 0}
-      <span class="dot" aria-hidden="true">·</span>
-      <span>
-        {i18n.t('status.selected', { count: explorer.selected.length })}{selectedSize > 0
-          ? `, ${i18n.bytes(selectedSize)}`
-          : ''}
-      </span>
+      <span aria-hidden="true">·</span>
+      <span>{i18n.t('status.selected', { count: explorer.selected.length })}</span>
+      {#if selectedSize > 0}
+        <span aria-hidden="true">·</span>
+        <span>{i18n.bytes(selectedSize)}</span>
+      {/if}
     {/if}
     {#if explorer.hiddenCount > 0}
-      <span class="dot" aria-hidden="true">·</span>
+      <span aria-hidden="true">·</span>
       <span>{i18n.t('status.hiddenCount', { count: explorer.hiddenCount })}</span>
+    {/if}
+    {#if explorer.loading}
+      <span aria-hidden="true">·</span>
+      <Icon icon={LoaderCircle} size="sm" class="spin" />
+      <span>{i18n.t('list.loading')}</span>
     {/if}
   </div>
 
   <Popover.Root bind:open={ui.transfersOpen}>
-    <Popover.Trigger class="transfers-button" data-active={active > 0 ? '' : undefined}>
+    <Popover.Trigger
+      class="sb-tr {ui.transfersOpen ? 'is-on' : ''}"
+      title={i18n.t('transfers.title')}
+    >
+      <Icon icon={ArrowDownUp} size="sm" />
+      <span>{label}</span>
       {#if active > 0}
-        <span class="progress" aria-hidden="true">
-          <span style:width="{Math.round(transfers.progress * 100)}%"></span>
-        </span>
-        <span>{i18n.t('transfers.active', { count: active })}</span>
-      {:else}
-        <Icon icon={ArrowDownUp} size="sm" />
-        <span>{i18n.t('transfers.title')}</span>
+        <span class="mini" aria-hidden="true"><div style:width="{percent}%"></div></span>
       {/if}
     </Popover.Trigger>
     <Popover.Portal>
-      <Popover.Content class="popover" side="top" align="end" sideOffset={6}>
+      <Popover.Content class="popover" side="top" align="end" sideOffset={6} collisionPadding={8}>
         <TransfersPanel />
       </Popover.Content>
     </Popover.Portal>
   </Popover.Root>
 </footer>
-
-<style>
-  .statusbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-3);
-    height: var(--statusbar-h);
-    flex-shrink: 0;
-    padding: 0 var(--space-3);
-    border-top: 1px solid var(--border);
-    font-size: var(--text-xs);
-    line-height: var(--lh-xs);
-    color: var(--fg-muted);
-  }
-  .info {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    font-variant-numeric: tabular-nums;
-  }
-  .dot {
-    color: var(--fg-disabled);
-  }
-  .statusbar :global(.transfers-button) {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    height: calc(var(--statusbar-h) - 6px);
-    padding: 0 var(--space-2);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: inherit;
-    font-size: inherit;
-  }
-  .statusbar :global(.transfers-button:hover),
-  .statusbar :global(.transfers-button[data-state='open']) {
-    background: var(--bg-hover);
-    color: var(--fg);
-  }
-  .progress {
-    position: relative;
-    width: 64px;
-    height: 4px;
-    overflow: hidden;
-    border-radius: var(--radius-full);
-    background: var(--track);
-  }
-  .progress span {
-    position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: inherit;
-    background: var(--accent);
-    transition: width var(--dur-base) var(--ease);
-  }
-</style>

@@ -1,5 +1,5 @@
 @import './tokens.css';
-@import './layers.css';
+@import './ui.css';
 
 *,
 *::before,
@@ -50,7 +50,14 @@ button {
 
 :focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline-offset: 1px;
+}
+
+/* Text fields show focus with their own border and halo (ui.css). */
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
 }
 
 svg {
@@ -64,16 +71,6 @@ svg {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.spin {
-  animation: spin 900ms linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

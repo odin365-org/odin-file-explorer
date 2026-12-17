@@ -1,8 +1,5 @@
 <script lang="ts">
-  import ArrowDown from '@lucide/svelte/icons/arrow-down';
-  import ArrowUp from '@lucide/svelte/icons/arrow-up';
-  import File from '@lucide/svelte/icons/file';
-  import Folder from '@lucide/svelte/icons/folder';
+  import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import { ContextMenu } from 'bits-ui';
   import { untrack } from 'svelte';
   import { command, menus, run } from '#lib/commands/index.ts';
@@ -10,13 +7,17 @@
   import { explorer } from '#lib/stores/explorer.svelte.ts';
   import { settings, type SortKey } from '#lib/stores/settings.svelte.ts';
   import { ui } from '#lib/stores/ui.svelte.ts';
+  import { fileKind } from '#lib/utils/kinds.ts';
   import { isMac } from '#lib/utils/platform.ts';
   import Icon from '../ui/Icon.svelte';
+  import { kindIcons } from './kind-icons';
   import MenuItems from '../ui/MenuItems.svelte';
   import ListState from './ListState.svelte';
 
   /** Rows rendered above and below the viewport. */
   const OVERSCAN = 8;
+  /** .list-body's top padding (--space-1), above the first row. */
+  const PAD_TOP = 4;
   const TYPEAHEAD_MS = 700;
 
   let viewport = $state<HTMLDivElement>();
@@ -26,13 +27,19 @@
   let rowHeight = $state(28);
   let menuKind = $state<'items' | 'bg'>('bg');
   let secondaryPointer = false;
+  /** The cursor ring only shows while moving with the keyboard, like native lists. */
+  let keyboardNav = $state(false);
   let typed = '';
   let typedAt = 0;
 
   const rows = $derived(explorer.visible);
-  const first = $derived(Math.max(0, Math.floor(scrollTop / rowHeight) - OVERSCAN));
+  /** An error or empty-folder message covers the list, header included. */
+  const covered = $derived(
+    explorer.error !== null || (rows.length === 0 && !explorer.loading && !!explorer.location),
+  );
+  const first = $derived(Math.max(0, Math.floor((scrollTop - PAD_TOP) / rowHeight) - OVERSCAN));
   const last = $derived(
-    Math.min(rows.length, Math.ceil((scrollTop + height) / rowHeight) + OVERSCAN),
+    Math.min(rows.length, Math.ceil((scrollTop - PAD_TOP + height) / rowHeight) + OVERSCAN),
   );
   const slice = $derived(rows.slice(first, last));
   const focusedIndex = $derived(
@@ -85,9 +92,9 @@
     const el = viewport;
     if (index < 0 || !el) return;
     untrack(() => {
-      const top = index * rowHeight;
+      const top = PAD_TOP + index * rowHeight;
       const bottom = top + rowHeight;
-      if (top < el.scrollTop) el.scrollTop = top;
+      if (top < el.scrollTop + PAD_TOP) el.scrollTop = top - PAD_TOP;
       else if (bottom > el.scrollTop + el.clientHeight) el.scrollTop = bottom - el.clientHeight;
     });
   });
@@ -98,6 +105,7 @@
   }
 
   function onpointerdown(event: PointerEvent) {
+    keyboardNav = false;
     const path = rowPath(event.target);
     const secondary = event.button === 2 || (isMac && event.button === 0 && event.ctrlKey);
     if (secondary) {
@@ -140,6 +148,7 @@
 
   /** Movement inside the list. Commands (Enter, Delete, ...) are left to the window's key handler. */
   function onkeydown(event: KeyboardEvent) {
+    keyboardNav = true;
     const mod = isMac ? event.metaKey : event.ctrlKey;
     const extend = event.shiftKey;
     switch (event.key) {
@@ -176,26 +185,47 @@
     event.preventDefault();
   }
 
-  const columns: { key: SortKey; label: 'list.name' | 'list.size' | 'list.modified' }[] = [
+  const columns: {
+    key: SortKey;
+    label: 'list.name' | 'list.size' | 'list.modified' | 'list.kind';
+    num?: boolean;
+  }[] = [
     { key: 'name', label: 'list.name' },
-    { key: 'size', label: 'list.size' },
+    { key: 'size', label: 'list.size', num: true },
     { key: 'modified', label: 'list.modified' },
+    { key: 'kind', label: 'list.kind' },
   ];
 </script>
 
-<div class="list">
-  <div class="header cols" style:padding-right="{scrollbar}px">
+<div class="content">
+  <div
+    class="list-head cols"
+    role="row"
+    style:padding-right="calc(var(--space-2) + {scrollbar}px)"
+    style:visibility={covered ? 'hidden' : undefined}
+  >
     {#each columns as column (column.key)}
       {@const active = settings.sortKey === column.key}
-      <button class="col {column.key}" onclick={() => settings.sortBy(column.key)}>
-        <span>{i18n.t(column.label)}</span>
-        {#if active}
-          <Icon icon={settings.sortDir === 'asc' ? ArrowUp : ArrowDown} size="sm" />
-          <span class="visually-hidden">
-            {i18n.t(settings.sortDir === 'asc' ? 'list.sortedAsc' : 'list.sortedDesc')}
-          </span>
-        {/if}
-      </button>
+      <div
+        role="columnheader"
+        aria-sort={active ? (settings.sortDir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        <button class="col-btn" class:num={column.num} onclick={() => settings.sortBy(column.key)}>
+          {i18n.t(column.label)}
+          <Icon
+            icon={ChevronUp}
+            size="sm"
+            class="sort-ic {active ? 'on' : ''} {active && settings.sortDir === 'desc'
+              ? 'desc'
+              : ''}"
+          />
+          {#if active}
+            <span class="visually-hidden">
+              {i18n.t(settings.sortDir === 'asc' ? 'list.sortedAsc' : 'list.sortedDesc')}
+            </span>
+          {/if}
+        </button>
+      </div>
     {/each}
   </div>
 
@@ -205,11 +235,11 @@
         <div
           {...props}
           bind:this={viewport}
-          class="viewport"
+          class="list-body"
           role="listbox"
           tabindex="0"
           aria-multiselectable="true"
-          aria-label={i18n.t('location.label')}
+          aria-label={i18n.t('list.label')}
           aria-activedescendant={focusedIndex >= first && focusedIndex < last
             ? `row-${focusedIndex}`
             : undefined}
@@ -223,26 +253,32 @@
           <div class="canvas" style:height="{rows.length * rowHeight}px">
             {#each slice as entry, i (entry.path)}
               {@const index = first + i}
+              {@const kind = fileKind(entry.name, entry.kind === 'dir')}
               <div
                 class="row cols"
-                class:focused={index === focusedIndex}
-                class:hidden-entry={entry.hidden}
+                class:is-selected={explorer.selection.has(entry.path)}
+                class:is-cursor={keyboardNav && index === focusedIndex}
+                class:is-hidden={entry.hidden}
                 role="option"
                 id="row-{index}"
                 data-path={entry.path}
                 aria-selected={explorer.selection.has(entry.path)}
                 style:transform="translateY({index * rowHeight}px)"
               >
-                <span class="name">
-                  <Icon icon={entry.kind === 'dir' ? Folder : File} />
-                  <span class="label">{entry.name}</span>
-                </span>
-                <span class="size">
-                  {entry.kind === 'file' && entry.size !== null ? i18n.bytes(entry.size) : ''}
-                </span>
-                <span class="modified">
-                  {entry.modifiedMs !== null ? i18n.date(entry.modifiedMs) : ''}
-                </span>
+                <div class="cell cell-name">
+                  <Icon
+                    icon={kindIcons[kind]}
+                    class={kind === 'folder' ? 'ic-dir ic-fill' : 'ic-file'}
+                  />
+                  <span class="name">{entry.name}</span>
+                </div>
+                <div class="cell num">
+                  {entry.kind === 'file' && entry.size !== null ? i18n.bytes(entry.size) : '—'}
+                </div>
+                <div class="cell">
+                  {entry.modifiedMs !== null ? i18n.date(entry.modifiedMs) : '—'}
+                </div>
+                <div class="cell">{i18n.t(`kinds.${kind}`)}</div>
               </div>
             {/each}
           </div>
@@ -264,110 +300,16 @@
 </div>
 
 <style>
-  .list {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    display: flex;
-    flex-direction: column;
-  }
-  .cols {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 96px 176px;
-    align-items: center;
-    column-gap: var(--space-3);
-    padding-left: var(--space-3);
-  }
-  .header {
-    height: var(--row-h);
-    flex-shrink: 0;
-    border-bottom: 1px solid var(--border);
-    font-size: var(--text-sm);
-    color: var(--fg-muted);
-  }
-  .col {
-    display: flex;
-    align-items: center;
-    gap: var(--space-1);
-    height: 100%;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font-weight: var(--weight-medium);
-    text-align: left;
-  }
-  .col:hover {
-    color: var(--fg);
-  }
-  .col.size {
-    justify-content: flex-end;
-  }
-  .col.modified {
-    padding-right: var(--space-3);
-  }
-  .viewport {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-    padding-bottom: var(--space-2);
-  }
-  .viewport:focus-visible {
+  .list-body:focus-visible {
     outline: none;
   }
   .canvas {
     position: relative;
-    contain: strict;
-    min-height: 100%;
   }
   .row {
     position: absolute;
     top: 0;
-    left: var(--space-1);
-    right: var(--space-1);
-    height: var(--row-h);
-    padding-left: var(--space-2);
-    border-radius: var(--radius-md);
-    will-change: transform;
-  }
-  .row:hover {
-    background: var(--bg-hover);
-  }
-  .row[aria-selected='true'] {
-    background: var(--bg-selected);
-  }
-  .viewport:focus-visible .row.focused {
-    box-shadow: inset 0 0 0 1px var(--accent);
-  }
-  .name {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    min-width: 0;
-  }
-  .name :global(.icon) {
-    color: var(--fg-muted);
-  }
-  .label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .hidden-entry .label {
-    color: var(--fg-subtle);
-  }
-  .size,
-  .modified {
-    font-size: var(--text-sm);
-    color: var(--fg-muted);
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
-  .size {
-    text-align: right;
-  }
-  .modified {
-    padding-right: var(--space-2);
+    left: 0;
+    right: 0;
   }
 </style>

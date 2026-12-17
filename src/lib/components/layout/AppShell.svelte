@@ -11,7 +11,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="shell">
+<div class="body app">
   <Sidebar />
   <main class="main">
     <Toolbar />
@@ -25,16 +25,7 @@
 <Toasts />
 
 <style>
-  .shell {
-    display: flex;
-    height: 100vh;
-    overflow: hidden;
-  }
-  .main {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    background: var(--bg-window);
+  .app {
+    height: 100%;
   }
 </style>

@@ -1,21 +1,21 @@
+import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
 import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 import ArrowRight from '@lucide/svelte/icons/arrow-right';
 import ArrowUp from '@lucide/svelte/icons/arrow-up';
 import CommandIcon from '@lucide/svelte/icons/command';
 import Copy from '@lucide/svelte/icons/copy';
-import CornerDownLeft from '@lucide/svelte/icons/corner-down-left';
+import CornerDownRight from '@lucide/svelte/icons/corner-down-right';
 import Download from '@lucide/svelte/icons/download';
+import ExternalLink from '@lucide/svelte/icons/external-link';
 import Eye from '@lucide/svelte/icons/eye';
 import FolderPlus from '@lucide/svelte/icons/folder-plus';
-import ArrowDownUp from '@lucide/svelte/icons/arrow-down-up';
-import Navigation from '@lucide/svelte/icons/navigation';
 import Pencil from '@lucide/svelte/icons/pencil';
 import Plug from '@lucide/svelte/icons/plug';
 import Plus from '@lucide/svelte/icons/plus';
 import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
-import SquareCheckBig from '@lucide/svelte/icons/square-check-big';
+import SquareCheck from '@lucide/svelte/icons/square-check';
 import Trash2 from '@lucide/svelte/icons/trash-2';
 import Upload from '@lucide/svelte/icons/upload';
 import { explorer } from '#lib/stores/explorer.svelte.ts';
@@ -67,7 +67,7 @@ export const commands: readonly Command[] = [
     id: 'nav.goto',
     group: 'nav',
     label: () => 'commands.nav.goto',
-    icon: Navigation,
+    icon: CornerDownRight,
     keys: { mac: 'Mod+L', pc: 'Mod+L' },
     surfaces: ['palette'],
     allowInInput: true,
@@ -103,7 +103,7 @@ export const commands: readonly Command[] = [
     id: 'file.open',
     group: 'file',
     label: () => 'commands.file.open',
-    icon: CornerDownLeft,
+    icon: ExternalLink,
     keys: { mac: 'Enter', pc: 'Enter' },
     surfaces: ['context:items', 'palette'],
     enabled: () => selectedCount() === 1 && explorer.selected.length === 1,
@@ -166,7 +166,7 @@ export const commands: readonly Command[] = [
     id: 'edit.selectAll',
     group: 'file',
     label: () => 'commands.edit.selectAll',
-    icon: SquareCheckBig,
+    icon: SquareCheck,
     keys: { mac: 'Mod+A', pc: 'Mod+A' },
     surfaces: ['context:bg', 'palette'],
     enabled: () => explorer.visible.length > 0,

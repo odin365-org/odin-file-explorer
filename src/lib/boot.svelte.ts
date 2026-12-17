@@ -6,12 +6,13 @@ import { actions } from '#lib/commands/index.ts';
 import { i18n } from '#lib/i18n/index.svelte.ts';
 import { connections } from '#lib/stores/connections.svelte.ts';
 import { explorer } from '#lib/stores/explorer.svelte.ts';
+import { folderName } from '#lib/stores/names.svelte.ts';
 import { places } from '#lib/stores/places.svelte.ts';
 import { settings } from '#lib/stores/settings.svelte.ts';
 import { transfers } from '#lib/stores/transfers.svelte.ts';
 import { ui } from '#lib/stores/ui.svelte.ts';
 import { updates } from '#lib/stores/updates.svelte.ts';
-import { baseName, parentOf } from '#lib/utils/paths.ts';
+import { parentOf } from '#lib/utils/paths.ts';
 import { onMount } from 'svelte';
 
 /** Files being dragged over the window from the OS, or null. */
@@ -38,7 +39,8 @@ export function boot(): void {
   $effect(() => {
     const root = document.documentElement;
     root.dataset.theme = settings.theme === 'system' ? (dark ? 'dark' : 'light') : settings.theme;
-    root.dataset.accent = settings.accent;
+    // The accent always follows the OS (docs/DESIGN.md); tokens.css falls back to blue.
+    root.dataset.accent = 'system';
     root.dataset.density = settings.density;
   });
 
@@ -50,11 +52,7 @@ export function boot(): void {
   $effect(() => {
     const location = explorer.location;
     if (!location) return;
-    const title =
-      location.source.type === 's3' && !location.path
-        ? connections.name(location.source.connectionId)
-        : baseName(location.path) || location.path;
-    system.setWindowTitle(title).catch(() => {});
+    system.setWindowTitle(folderName(location)).catch(() => {});
   });
 
   onMount(() => {
@@ -82,6 +80,15 @@ export function boot(): void {
       if (disposed) return;
       actions.goHome();
       requestAnimationFrame(() => system.showWindow().catch(() => {}));
+      // Quiet: offline or rate-limited checks at launch are not worth an error.
+      if (settings.autoUpdate) {
+        void updates
+          .check()
+          .then((update) => {
+            if (update && !ui.dialog) ui.dialog = { kind: 'update' };
+          })
+          .catch(() => {});
+      }
 
       const unlisten = await system.onFileDrag((event) => {
         if (event.type === 'enter') drop.paths = event.paths;

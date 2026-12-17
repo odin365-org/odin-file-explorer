@@ -26,7 +26,7 @@
 
 <button
   type="button"
-  class="tool"
+  class="btn-icon"
   aria-label={label}
   {title}
   disabled={!cmd.enabled(ctx)}
@@ -35,27 +35,3 @@
 >
   <Icon icon={cmd.icon} />
 </button>
-
-<style>
-  .tool {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--control-md);
-    height: var(--control-md);
-    border: 0;
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--fg-muted);
-  }
-  .tool:hover:not(:disabled) {
-    background: var(--bg-hover);
-    color: var(--fg);
-  }
-  .tool:active:not(:disabled) {
-    background: var(--bg-active);
-  }
-  .tool:disabled {
-    color: var(--fg-disabled);
-  }
-</style>

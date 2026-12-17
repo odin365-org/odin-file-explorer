@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import type { HTMLInputAttributes } from 'svelte/elements';
 
   interface Props extends HTMLInputAttributes {
@@ -6,7 +7,12 @@
     value: string;
     hint?: string;
     error?: string | null;
+    mono?: boolean;
     element?: HTMLInputElement;
+    /** Replaces the plain input, e.g. an input with a show/hide button. */
+    control?: Snippet<
+      [{ id: string; class: string; describedby: string | undefined; invalid: boolean }]
+    >;
   }
 
   let {
@@ -14,65 +20,41 @@
     value = $bindable(),
     hint,
     error = null,
+    mono = false,
     element = $bindable(),
-    id = `field-${Math.random().toString(36).slice(2, 9)}`,
+    id: givenId,
+    class: className = '',
+    control,
     ...rest
   }: Props = $props();
+
+  const fallbackId = `field-${Math.random().toString(36).slice(2, 9)}`;
+
+  const id = $derived(givenId ?? fallbackId);
+  const inputClass = $derived(`input ${mono ? 'mono' : ''} ${error ? 'is-invalid' : ''}`);
+  const describedby = $derived(hint || error ? `${id}-note` : undefined);
 </script>
 
-<div class="field">
-  <label for={id}>{label}</label>
-  <input
-    {id}
-    bind:this={element}
-    bind:value
-    aria-invalid={error ? 'true' : undefined}
-    aria-describedby={hint || error ? `${id}-note` : undefined}
-    spellcheck="false"
-    autocomplete="off"
-    {...rest}
-  />
+<div class="field {className}">
+  <label class="label" for={id}>{label}</label>
+  {#if control}
+    {@render control({ id, class: inputClass, describedby, invalid: !!error })}
+  {:else}
+    <input
+      {id}
+      class={inputClass}
+      bind:this={element}
+      bind:value
+      aria-invalid={error ? 'true' : undefined}
+      aria-describedby={describedby}
+      spellcheck="false"
+      autocomplete="off"
+      {...rest}
+    />
+  {/if}
   {#if error}
-    <p class="note error" id="{id}-note">{error}</p>
+    <span class="err" id="{id}-note">{error}</span>
   {:else if hint}
-    <p class="note" id="{id}-note">{hint}</p>
+    <span class="hint" id="{id}-note">{hint}</span>
   {/if}
 </div>
-
-<style>
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-  label {
-    font-size: var(--text-sm);
-    line-height: var(--lh-sm);
-    color: var(--fg-muted);
-    font-weight: var(--weight-medium);
-  }
-  input {
-    height: var(--control-md);
-    padding: 0 var(--space-2);
-    border: 1px solid var(--border-strong);
-    border-radius: var(--radius-md);
-    background: var(--bg-input);
-  }
-  input:focus-visible {
-    outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--focus-halo);
-  }
-  input[aria-invalid='true'] {
-    border-color: var(--danger);
-  }
-  .note {
-    margin: 0;
-    font-size: var(--text-xs);
-    line-height: var(--lh-xs);
-    color: var(--fg-subtle);
-  }
-  .note.error {
-    color: var(--danger-fg);
-  }
-</style>

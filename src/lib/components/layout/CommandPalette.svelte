@@ -1,64 +1,158 @@
 <script lang="ts">
+  import Cloud from '@lucide/svelte/icons/cloud';
+  import CommandIcon from '@lucide/svelte/icons/command';
+  import Folder from '@lucide/svelte/icons/folder';
+  import type { LucideIcon } from '@lucide/svelte';
   import { Command, Dialog } from 'bits-ui';
-  import { commands, formatKeys, keysFor, run, type CommandGroup } from '#lib/commands/index.ts';
+  import {
+    actions,
+    commands,
+    formatKeys,
+    keysFor,
+    run,
+    type CommandGroup,
+  } from '#lib/commands/index.ts';
   import { i18n } from '#lib/i18n/index.svelte.ts';
+  import { connections } from '#lib/stores/connections.svelte.ts';
+  import { explorer, type Location } from '#lib/stores/explorer.svelte.ts';
+  import { folderName, placeLabel, providerLabel } from '#lib/stores/names.svelte.ts';
+  import { places } from '#lib/stores/places.svelte.ts';
   import { ui } from '#lib/stores/ui.svelte.ts';
   import { isMac } from '#lib/utils/platform.ts';
   import { fold } from '#lib/utils/text.ts';
   import Icon from '../ui/Icon.svelte';
+  import { placeIcons } from '../ui/place-icons.ts';
+
+  interface Item {
+    value: string;
+    label: string;
+    hint: string;
+    icon: LucideIcon;
+    keys: string;
+    run: () => void;
+  }
 
   const groupOrder: CommandGroup[] = ['nav', 'file', 'edit', 'view', 'conn', 'app'];
+  /** Subfolders are offered once something is typed; a huge folder stays cheap. */
+  const MAX_FOLDERS = 200;
+
+  let search = $state('');
 
   // Only what can be done right now, in registry order (docs/DESIGN.md).
-  const groups = $derived.by(() => {
+  const commandGroups = $derived.by(() => {
     if (!ui.paletteOpen) return [];
     const available = commands.filter((c) => c.surfaces.includes('palette') && c.enabled({}));
+    const connection = actions.connectionFor();
     return groupOrder
-      .map((group) => ({ group, items: available.filter((c) => c.group === group) }))
+      .map((group) => ({
+        title: i18n.t(`groups.${group}`),
+        items: available
+          .filter((c) => c.group === group)
+          .map((cmd): Item => {
+            const keys = keysFor(cmd.keys, isMac);
+            return {
+              value: cmd.id,
+              label: i18n.t(cmd.label({})),
+              hint: group === 'conn' && connection ? connection.name : '',
+              icon: cmd.icon,
+              keys: keys ? formatKeys(keys, isMac) : '',
+              run: () => void run(cmd),
+            };
+          }),
+      }))
       .filter((g) => g.items.length > 0);
   });
 
-  /** Every word typed must start a word of the label; diacritics and case are ignored. */
-  function filter(_value: string, search: string, keywords: string[] = []): number {
-    const words = fold(keywords.join(' ')).split(/\s+/);
-    const terms = fold(search).split(/\s+/).filter(Boolean);
+  const goItems = $derived.by((): Item[] => {
+    if (!ui.paletteOpen) return [];
+    const go = (location: Location) => () => explorer.navigate(location);
+    const items: Item[] = [
+      ...places.list.map((place) => ({
+        value: `place:${place.path}`,
+        label: placeLabel(place),
+        hint: '',
+        icon: placeIcons[place.kind],
+        keys: '',
+        run: go({ source: { type: 'local' }, path: place.path }),
+      })),
+      ...connections.list.map((c) => ({
+        value: `conn:${c.id}`,
+        label: c.name,
+        hint: providerLabel(c.provider),
+        icon: Cloud,
+        keys: '',
+        run: go({ source: { type: 's3', connectionId: c.id }, path: '' }),
+      })),
+    ];
+    const location = explorer.location;
+    if (search.trim() && location) {
+      const here = folderName(location);
+      const folders = explorer.visible.filter((e) => e.kind === 'dir').slice(0, MAX_FOLDERS);
+      for (const entry of folders) {
+        items.push({
+          value: `dir:${entry.path}`,
+          label: entry.name,
+          hint: here,
+          icon: Folder,
+          keys: '',
+          run: go({ source: location.source, path: entry.path }),
+        });
+      }
+    }
+    return items;
+  });
+
+  const groups = $derived(
+    goItems.length > 0
+      ? [...commandGroups, { title: i18n.t('groups.go'), items: goItems }]
+      : commandGroups,
+  );
+
+  /** Every word typed must start a word of the label or hint; diacritics and case are ignored. */
+  function filter(_value: string, query: string, keywords: string[] = []): number {
+    const words = fold(keywords.join(' ')).split(/[\s._-]+/);
+    const terms = fold(query).split(/\s+/).filter(Boolean);
     return terms.every((t) => words.some((w) => w.startsWith(t))) ? 1 : 0;
   }
 
-  function select(id: string) {
-    const cmd = commands.find((c) => c.id === id);
+  function select(item: Item) {
     ui.paletteOpen = false;
-    if (cmd) void run(cmd);
+    item.run();
   }
+
+  $effect(() => {
+    if (!ui.paletteOpen) search = '';
+  });
 </script>
 
 <Dialog.Root bind:open={ui.paletteOpen}>
   <Dialog.Portal>
-    <Dialog.Overlay class="scrim" />
-    <Dialog.Content class="palette" aria-label={i18n.t('commands.app.palette')}>
-      <Command.Root {filter} loop>
-        <Command.Input class="palette-input" placeholder={i18n.t('palette.placeholder')} />
-        <Command.List class="palette-list">
+    <Dialog.Overlay class="scrim light" />
+    <Dialog.Content class="palette" aria-label={i18n.t('palette.label')}>
+      <Command.Root class="pal-root" {filter} loop>
+        <div class="pal-input">
+          <Icon icon={CommandIcon} />
+          <Command.Input bind:value={search} placeholder={i18n.t('palette.placeholder')} />
+          <span class="kbd">esc</span>
+        </div>
+        <Command.List class="pal-list">
           <Command.Viewport>
-            <Command.Empty class="palette-empty">{i18n.t('palette.empty')}</Command.Empty>
-            {#each groups as { group, items } (group)}
+            <Command.Empty class="pal-empty">{i18n.t('palette.empty')}</Command.Empty>
+            {#each groups as group (group.title)}
               <Command.Group>
-                <Command.GroupHeading class="palette-heading">
-                  {i18n.t(`groups.${group}`)}
-                </Command.GroupHeading>
+                <Command.GroupHeading class="grp">{group.title}</Command.GroupHeading>
                 <Command.GroupItems>
-                  {#each items as cmd (cmd.id)}
-                    {@const label = i18n.t(cmd.label({}))}
-                    {@const keys = keysFor(cmd.keys, isMac)}
+                  {#each group.items as item (item.value)}
                     <Command.Item
-                      class="menu-item"
-                      value={cmd.id}
-                      keywords={[label]}
-                      onSelect={() => select(cmd.id)}
+                      class="pal-item"
+                      value={item.value}
+                      keywords={[item.label, item.hint]}
+                      onSelect={() => select(item)}
                     >
-                      <span class="menu-icon"><Icon icon={cmd.icon} /></span>
-                      <span class="menu-label">{label}</span>
-                      {#if keys}<kbd class="menu-keys">{formatKeys(keys, isMac)}</kbd>{/if}
+                      <Icon icon={item.icon} />
+                      <span class="pal-label">{item.label}</span>
+                      <span class="pal-hint">{item.hint}</span>
+                      {#if item.keys}<span class="kbd">{item.keys}</span>{/if}
                     </Command.Item>
                   {/each}
                 </Command.GroupItems>
@@ -66,56 +160,14 @@
             {/each}
           </Command.Viewport>
         </Command.List>
+        <div class="pal-foot" aria-hidden="true">
+          <span>
+            <span class="kbd">↑</span><span class="kbd">↓</span>{i18n.t('palette.select')}
+          </span>
+          <span><span class="kbd">↵</span>{i18n.t('palette.run')}</span>
+          <span><span class="kbd">esc</span>{i18n.t('palette.close')}</span>
+        </div>
       </Command.Root>
     </Dialog.Content>
   </Dialog.Portal>
 </Dialog.Root>
-
-<style>
-  :global(.palette) {
-    position: fixed;
-    z-index: var(--z-dialog);
-    left: 50%;
-    top: 14vh;
-    transform: translateX(-50%);
-    width: min(560px, calc(100vw - var(--space-8)));
-    border-radius: var(--radius-lg);
-    background: var(--bg-elevated);
-    box-shadow: var(--shadow-dialog);
-    overflow: hidden;
-    outline: none;
-  }
-  :global(.palette-input) {
-    width: 100%;
-    height: var(--space-10);
-    padding: 0 var(--space-4);
-    border: 0;
-    border-bottom: 1px solid var(--border);
-    background: transparent;
-    font-size: var(--text-lg);
-    outline: none;
-  }
-  :global(.palette-list) {
-    max-height: 360px;
-    overflow-y: auto;
-    padding: var(--space-1);
-  }
-  :global(.palette-heading) {
-    padding: var(--space-2) var(--space-2) var(--space-1);
-    font-size: var(--text-xs);
-    font-weight: var(--weight-semibold);
-    color: var(--fg-subtle);
-  }
-  :global(.palette-empty) {
-    padding: var(--space-6);
-    text-align: center;
-    color: var(--fg-muted);
-  }
-  :global(.palette .menu-item[data-selected]) {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-  :global(.palette .menu-item[data-selected] .menu-keys) {
-    color: inherit;
-  }
-</style>

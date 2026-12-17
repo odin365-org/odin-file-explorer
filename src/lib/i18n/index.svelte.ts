@@ -76,12 +76,13 @@ function interpolate(template: string, params: Params | undefined, locale: Local
   });
 }
 
-const numberFormats = new Map<Locale, Intl.NumberFormat>();
-function numberFormat(locale: Locale): Intl.NumberFormat {
-  let f = numberFormats.get(locale);
+const numberFormats = new Map<string, Intl.NumberFormat>();
+function numberFormat(locale: Locale, fractionDigits = 1): Intl.NumberFormat {
+  const key = `${locale}:${fractionDigits}`;
+  let f = numberFormats.get(key);
   if (!f) {
-    f = new Intl.NumberFormat(dataTag(locale), { maximumFractionDigits: 1 });
-    numberFormats.set(locale, f);
+    f = new Intl.NumberFormat(dataTag(locale), { maximumFractionDigits: fractionDigits });
+    numberFormats.set(key, f);
   }
   return f;
 }
@@ -119,45 +120,48 @@ export function formatBytes(locale: Locale, bytes: number): string {
     value /= 1000;
     unit++;
   }
-  return `${numberFormat(locale).format(value)} ${UNITS[unit]}`;
+  return `${numberFormat(locale, value < 10 ? 1 : 0).format(value)} ${UNITS[unit]}`;
 }
 
-const dateFormats = new Map<Locale, Intl.DateTimeFormat>();
-function dateFormat(locale: Locale): Intl.DateTimeFormat {
-  let f = dateFormats.get(locale);
-  if (!f) {
-    f =
-      locale === 'bs'
-        ? new Intl.DateTimeFormat('en-GB', {
-            day: 'numeric',
-            month: 'numeric',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-            hourCycle: 'h23',
-          })
-        : new Intl.DateTimeFormat(intlTags[locale], { dateStyle: 'medium', timeStyle: 'short' });
-    dateFormats.set(locale, f);
+/** Remaining time, rounded the way people say it: "11 s", "4 min", "1,5 h". */
+export function formatDuration(locale: Locale, seconds: number): string {
+  if (!Number.isFinite(seconds)) return '—';
+  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min`;
+  return `${numberFormat(locale, 1).format(seconds / 3600)} h`;
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+const startOfDay = (d: Date): number =>
+  new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const monthNames = new Intl.DateTimeFormat('en', { month: 'short' });
+
+/**
+ * "Danas, 07:55", "Jučer, 15:48" or "12.12.2026. 11:20" in Bosnian;
+ * "Today, 07:55" or "12 Dec 2026, 11:20" in English. Local time, 24-hour clock.
+ */
+export function formatDate(locale: Locale, epochMs: number, now: number = Date.now()): string {
+  const d = new Date(epochMs);
+  const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const days = Math.round((startOfDay(new Date(now)) - startOfDay(d)) / 86_400_000);
+  if (days === 0) return `${translate(locale, 'time.today')}, ${time}`;
+  if (days === 1) return `${translate(locale, 'time.yesterday')}, ${time}`;
+  if (locale === 'bs') {
+    return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}. ${time}`;
   }
-  return f;
-}
-
-/** "16. 12. 2026. 14:05" in Bosnian, "Dec 16, 2026, 2:05 PM" in English. Local time. */
-export function formatDate(locale: Locale, epochMs: number): string {
-  const f = dateFormat(locale);
-  if (locale !== 'bs') return f.format(epochMs);
-  const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
-  for (const part of f.formatToParts(epochMs)) parts[part.type] = part.value;
-  return `${parts.day}. ${parts.month}. ${parts.year}. ${parts.hour}:${parts.minute}`;
+  return `${d.getDate()} ${monthNames.format(d)} ${d.getFullYear()}, ${time}`;
 }
 
 /** Reactive i18n state. Reading `i18n.t(...)` in a component re-renders on language change. */
 class I18n {
   locale = $state<Locale>('en');
+  /** The language the system asks for, whatever the user picked. */
+  system = $state<Locale>('en');
 
   t = (key: MessageKey, params?: Params): string => translate(this.locale, key, params);
   bytes = (n: number): string => formatBytes(this.locale, n);
   date = (epochMs: number): string => formatDate(this.locale, epochMs);
+  duration = (seconds: number): string => formatDuration(this.locale, seconds);
 
   /** Natural, locale-aware comparison for sorting names ("file2" before "file10"). */
   get collator(): Intl.Collator {
@@ -165,7 +169,8 @@ class I18n {
   }
 
   apply(preference: LanguagePreference, systemLocale: string | null): void {
-    this.locale = preference === 'system' ? resolveLocale(systemLocale) : preference;
+    this.system = resolveLocale(systemLocale);
+    this.locale = preference === 'system' ? this.system : preference;
     document.documentElement.lang = this.locale;
   }
 }

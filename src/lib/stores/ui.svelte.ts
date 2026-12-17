@@ -3,25 +3,46 @@ import { i18n, type MessageKey } from '#lib/i18n/index.svelte.ts';
 import type { Params } from '#lib/i18n/types.ts';
 import { transfers } from './transfers.svelte';
 
-export type Dialog =
+export type Dialog = (
   | { kind: 'newFolder' }
   | { kind: 'confirmDelete'; location: Location; entries: FileEntry[] }
   | { kind: 'connection'; id: string | null }
   | { kind: 'confirmRemoveConnection'; id: string; name: string }
-  | { kind: 'settings' }
-  | { kind: 'update' };
+  | { kind: 'settings'; tab?: SettingsTab }
+  | { kind: 'update' }
+) & {
+  /** Shown again when this dialog closes, e.g. Settings after editing a connection. */
+  back?: Dialog;
+};
+
+export type SettingsTab = 'general' | 'appearance' | 'connections' | 'updates';
+
+export interface ToastAction {
+  label: MessageKey;
+  run: () => void;
+}
+
+/** What a notification is about; the view picks the matching icon. */
+export type ToastIcon = 'info' | 'ok' | 'copy' | 'trash' | 'upload' | 'download' | 'error';
+
+export interface NotifyOptions {
+  icon?: ToastIcon;
+  action?: ToastAction;
+}
 
 export interface Toast {
   id: number;
   message: string;
-  /** Technical detail (error code and message), shown small and copyable. */
+  icon: ToastIcon;
+  /** Technical detail (error code and message), copyable from the toast. */
   detail?: string;
-  tone: 'info' | 'error';
+  action?: { label: string; run: () => void };
 }
 
-const TOAST_MS = 4000;
+const TOAST_MS = 4200;
 const ERROR_TOAST_MS = 8000;
-const MAX_TOASTS = 3;
+/** One notification at a time, like the mockup: a newer one replaces the older. */
+const MAX_TOASTS = 1;
 
 /**
  * Transient UI state: the one open layer (dialog, palette, transfers popover),
@@ -56,16 +77,24 @@ class Ui {
   }
 
   close(): void {
-    this.dialog = null;
-    this.focusList();
+    this.dialog = this.dialog?.back ?? null;
+    if (!this.dialog) this.focusList();
   }
 
   focusList(): void {
     this.focusListRequest++;
   }
 
-  notify(key: MessageKey, params?: Params): void {
-    this.#push({ id: ++this.#nextToast, message: i18n.t(key, params), tone: 'info' }, TOAST_MS);
+  notify(key: MessageKey, params?: Params, { icon = 'info', action }: NotifyOptions = {}): void {
+    this.#push(
+      {
+        id: ++this.#nextToast,
+        message: i18n.t(key, params),
+        icon,
+        action: action && { label: i18n.t(action.label), run: action.run },
+      },
+      TOAST_MS,
+    );
   }
 
   /** The translated, human message for an error (for inline display in forms). */
@@ -81,8 +110,8 @@ class Ui {
       {
         id: ++this.#nextToast,
         message: i18n.t(`errors.${e.code}`),
+        icon: 'error',
         detail: `${e.code}: ${e.message}`,
-        tone: 'error',
       },
       ERROR_TOAST_MS,
     );
@@ -93,7 +122,7 @@ class Ui {
   }
 
   #push(toast: Toast, ms: number): void {
-    this.toasts = [...this.toasts.slice(-(MAX_TOASTS - 1)), toast];
+    this.toasts = [...this.toasts, toast].slice(-MAX_TOASTS);
     setTimeout(() => this.dismiss(toast.id), ms);
   }
 }

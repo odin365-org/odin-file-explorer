@@ -28,26 +28,26 @@
 
 {#each entries as entry, index (entry === '-' ? `-${index}` : entry.id)}
   {#if entry === '-'}
-    <Separator class="menu-separator" />
+    <Separator class="menu-sep" />
   {:else}
     {@const label = i18n.t(entry.label(ctx))}
     {@const keys = keysFor(entry.keys, isMac)}
     <Item
-      class="menu-item"
+      class="menu-item {entry.danger?.(ctx) ? 'is-danger' : ''}"
       textValue={label}
       data-command={entry.id}
       data-danger={entry.danger?.(ctx) ? '' : undefined}
       onSelect={() => run(entry, ctx)}
     >
-      <span class="menu-icon">
-        {#if entry.checked}
-          {#if entry.checked(ctx)}<Icon icon={Check} />{/if}
-        {:else}
-          <Icon icon={entry.icon} />
-        {/if}
-      </span>
-      <span class="menu-label">{label}</span>
-      {#if keys}<kbd class="menu-keys">{formatKeys(keys, isMac)}</kbd>{/if}
+      {#if !entry.checked}
+        <Icon icon={entry.icon} />
+      {:else if entry.checked(ctx)}
+        <Icon icon={Check} />
+      {:else}
+        <span class="ic icon" aria-hidden="true"></span>
+      {/if}
+      <span class="mi-label">{label}</span>
+      {#if keys}<span class="mi-key">{formatKeys(keys, isMac)}</span>{/if}
     </Item>
   {/if}
 {/each}

@@ -1,101 +1,57 @@
 <script lang="ts">
   import CircleAlert from '@lucide/svelte/icons/circle-alert';
+  import CircleCheck from '@lucide/svelte/icons/circle-check';
   import Copy from '@lucide/svelte/icons/copy';
+  import Download from '@lucide/svelte/icons/download';
+  import Info from '@lucide/svelte/icons/info';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
+  import Upload from '@lucide/svelte/icons/upload';
   import X from '@lucide/svelte/icons/x';
   import { actions } from '#lib/commands/index.ts';
   import { i18n } from '#lib/i18n/index.svelte.ts';
-  import { ui } from '#lib/stores/ui.svelte.ts';
+  import { ui, type ToastIcon } from '#lib/stores/ui.svelte.ts';
   import Icon from '../ui/Icon.svelte';
+
+  const icons = {
+    info: Info,
+    ok: CircleCheck,
+    copy: Copy,
+    trash: Trash2,
+    upload: Upload,
+    download: Download,
+    error: CircleAlert,
+  } satisfies Record<ToastIcon, typeof Info>;
 </script>
 
 <div class="toasts" role="status" aria-live="polite">
   {#each ui.toasts as toast (toast.id)}
-    <div class="toast" data-tone={toast.tone}>
-      {#if toast.tone === 'error'}<Icon icon={CircleAlert} />{/if}
-      <div class="body">
-        <span>{toast.message}</span>
-        {#if toast.detail}<code>{toast.detail}</code>{/if}
-      </div>
-      {#if toast.detail}
+    <div class="toast">
+      <Icon icon={icons[toast.icon]} />
+      <span class="toast-text" title={toast.detail}>{toast.message}</span>
+      {#if toast.action}
+        {@const action = toast.action}
         <button
-          aria-label={i18n.t('errors.copyDetails')}
-          title={i18n.t('errors.copyDetails')}
-          onclick={() => actions.copyText(toast.detail ?? '')}
+          class="btn btn-ghost"
+          onclick={() => {
+            ui.dismiss(toast.id);
+            action.run();
+          }}
         >
-          <Icon icon={Copy} size="sm" />
+          {action.label}
+        </button>
+      {:else if toast.detail}
+        {@const detail = toast.detail}
+        <button class="btn btn-ghost" onclick={() => actions.copyErrorDetails(detail)}>
+          {i18n.t('errors.copyDetails')}
         </button>
       {/if}
-      <button aria-label={i18n.t('settings.close')} onclick={() => ui.dismiss(toast.id)}>
+      <button
+        class="btn-icon sm"
+        aria-label={i18n.t('transfers.close')}
+        onclick={() => ui.dismiss(toast.id)}
+      >
         <Icon icon={X} size="sm" />
       </button>
     </div>
   {/each}
 </div>
-
-<style>
-  .toasts {
-    position: fixed;
-    z-index: var(--z-toast);
-    left: 50%;
-    bottom: calc(var(--statusbar-h) + var(--space-3));
-    transform: translateX(-50%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
-    pointer-events: none;
-  }
-  .toast {
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    max-width: min(520px, calc(100vw - var(--space-8)));
-    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
-    border-radius: var(--radius-lg);
-    background: var(--bg-elevated);
-    box-shadow: var(--shadow-popover);
-    pointer-events: auto;
-  }
-  .toast[data-tone='error'] > :global(.icon) {
-    color: var(--danger-fg);
-  }
-  .body {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-  }
-  code {
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    color: var(--fg-subtle);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--control-sm);
-    height: var(--control-sm);
-    border: 0;
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--fg-muted);
-  }
-  button:hover {
-    background: var(--bg-hover);
-    color: var(--fg);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .toast {
-      animation: toast-in var(--dur-base) var(--ease);
-    }
-  }
-  @keyframes toast-in {
-    from {
-      opacity: 0;
-      transform: translateY(var(--space-2));
-    }
-  }
-</style>
