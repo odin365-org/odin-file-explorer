@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  merge_group:
+  schedule:
+    # Weekly run catches new advisories even when nothing changes.
+    - cron: '0 6 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  rust-lint:
+    name: 'Rust: fmt and clippy'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install # reads rust-toolchain.toml
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --all-features --locked
+
+  rust-test:
+    name: 'Rust: tests'
+    runs-on: ubuntu-26.04
+    services:
+      # Disposable S3-compatible server for the integration tests.
+      s3:
+        image: chrislusf/seaweedfs:4.58
+        ports: ['8333:8333']
+        env:
+          AWS_ACCESS_KEY_ID: odin
+          AWS_SECRET_ACCESS_KEY: odin-secret
+          S3_BUCKET: odin-test
+    env:
+      ODIN_TEST_S3_ENDPOINT: http://127.0.0.1:8333
+      ODIN_TEST_S3_BUCKET: odin-test
+      ODIN_TEST_S3_ACCESS_KEY: odin
+      ODIN_TEST_S3_SECRET_KEY: odin-secret
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install # reads rust-toolchain.toml
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Wait for S3 server
+        run: |
+          for i in $(seq 1 60); do
+            curl -s -o /dev/null http://127.0.0.1:8333 && exit 0
+            sleep 1
+          done
+          echo "S3 server did not start" >&2
+          exit 1
+      - run: cargo test --workspace --all-features --locked
+      - name: Check generated TypeScript bindings
+        # The tests above regenerate src/lib/api/bindings from the Rust types.
+        run: |
+          if [ -n "$(git status --porcelain -- src/lib/api/bindings)" ]; then
+            git status --short -- src/lib/api/bindings
+            echo "::error::TypeScript bindings are out of date. Run 'pnpm bindings' and commit the result."
+            exit 1
+          fi
+
+  audit:
+    name: 'Audit: dependencies'
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          command: check advisories licenses bans sources

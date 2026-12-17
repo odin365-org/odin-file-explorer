@@ -1,0 +1,4 @@
+[toolchain]
+# Pinned for reproducible builds; bump deliberately (see CONTRIBUTING.md).
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
