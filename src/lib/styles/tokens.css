@@ -1,0 +1,230 @@
+/*
+ * ODIN File Explorer design tokens. See docs/DESIGN.md.
+ *
+ * The root element carries:
+ *   data-theme="light | dark"        from the OS appearance (or the user's choice)
+ *   data-accent="system | blue | purple | pink | red | orange | yellow | green | graphite"
+ *   data-density="standard | compact"
+ *
+ * With data-accent="system" the app sets --accent, --accent-fg and --on-accent on the root
+ * from the OS accent colour (read in Rust). CSS AccentColor is the fallback where the webview
+ * supports it, then neutral blue. Everything derived from the accent uses color-mix, so any
+ * OS colour works.
+ *
+ * Components use these variables only: no raw colours, sizes, radii, shadows or durations.
+ */
+
+[data-theme] {
+  --font-ui: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Cantarell, Ubuntu, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --text-xs: 11px;
+  --lh-xs: 14px;
+  --text-sm: 12px;
+  --lh-sm: 16px;
+  --text-md: 13px;
+  --lh-md: 18px;
+  --text-lg: 15px;
+  --lh-lg: 20px;
+  --text-xl: 20px;
+  --lh-xl: 26px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 999px;
+  --control-sm: 24px;
+  --control-md: 28px;
+  --control-lg: 32px;
+  --row-h: 28px;
+  --sidebar-w: 216px;
+  --toolbar-h: 44px;
+  --statusbar-h: 26px;
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 20px;
+  --icon-xl: 40px;
+  --dur-fast: 90ms;
+  --dur-base: 150ms;
+  --dur-slow: 220ms;
+  --ease: cubic-bezier(.2, 0, 0, 1);
+  --z-popover: 50;
+  --z-dialog: 100;
+  --z-toast: 150;
+}
+
+[data-density="compact"] {
+  --row-h: 24px;
+}
+
+[data-theme="light"] {
+  --bg-window: #ffffff;
+  --bg-sidebar: #f6f6f7;
+  --bg-elevated: #ffffff;
+  --bg-input: #ffffff;
+  --bg-muted: #f0f0f2;
+  --bg-hover: rgba(0, 0, 0, .045);
+  --bg-active: rgba(0, 0, 0, .08);
+  --bg-hover-solid: #f3f3f4;
+  --border: #e5e5e7;
+  --border-strong: #d1d1d6;
+  --fg: #1d1d1f;
+  --fg-muted: #5c5c63;
+  --fg-subtle: #6b6b72;
+  --fg-disabled: #ababb0;
+  --bg-selected: color-mix(in srgb, var(--accent) 14%, #ffffff);
+  --accent-subtle: color-mix(in srgb, var(--accent) 10%, #ffffff);
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, #000000);
+  --focus-halo: color-mix(in srgb, var(--accent) 22%, transparent);
+  --danger: #c4281c;
+  --danger-hover: #a82017;
+  --danger-fg: #b42318;
+  --success-fg: #1a7f37;
+  --warning-fg: #8a5a00;
+  --track: #e6e6e9;
+  --scrim: rgba(0, 0, 0, .28);
+  --scrim-light: rgba(0, 0, 0, .12);
+  --shadow-popover: 0 0 0 1px rgba(0, 0, 0, .08), 0 6px 20px rgba(0, 0, 0, .10);
+  --shadow-dialog: 0 0 0 1px rgba(0, 0, 0, .08), 0 18px 48px rgba(0, 0, 0, .18);
+  --shadow-seg: 0 0 0 1px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .08);
+}
+
+[data-theme="dark"] {
+  --bg-window: #1e1e20;
+  --bg-sidebar: #252528;
+  --bg-elevated: #2b2b2e;
+  --bg-input: #19191b;
+  --bg-muted: #303033;
+  --bg-hover: rgba(255, 255, 255, .06);
+  --bg-active: rgba(255, 255, 255, .10);
+  --bg-hover-solid: #343437;
+  --border: #343438;
+  --border-strong: #48484d;
+  --fg: #f2f2f4;
+  --fg-muted: #a8a8b0;
+  --fg-subtle: #9a9aa2;
+  --fg-disabled: #5f5f66;
+  --bg-selected: color-mix(in srgb, var(--accent) 30%, #1e1e20);
+  --accent-subtle: color-mix(in srgb, var(--accent) 18%, #1e1e20);
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, #ffffff);
+  --focus-halo: color-mix(in srgb, var(--accent) 35%, transparent);
+  --danger: #d93036;
+  --danger-hover: #e5484d;
+  --danger-fg: #ff7b72;
+  --success-fg: #4cc76a;
+  --warning-fg: #e3b341;
+  --track: #3a3a3e;
+  --scrim: rgba(0, 0, 0, .5);
+  --scrim-light: rgba(0, 0, 0, .3);
+  --shadow-popover: 0 0 0 1px rgba(255, 255, 255, .08), 0 8px 24px rgba(0, 0, 0, .45);
+  --shadow-dialog: 0 0 0 1px rgba(255, 255, 255, .08), 0 20px 56px rgba(0, 0, 0, .55);
+  --shadow-seg: 0 0 0 1px rgba(255, 255, 255, .06), 0 1px 2px rgba(0, 0, 0, .4);
+}
+
+[data-accent="system"],
+[data-accent="blue"] {
+  --accent: #0064d2;
+  --accent-fg: #0064d2;
+  --on-accent: #ffffff;
+}
+
+[data-theme="dark"][data-accent="system"],
+[data-theme="dark"][data-accent="blue"] {
+  --accent-fg: #4c9aff;
+}
+
+@supports (color: AccentColor) {
+  [data-accent="system"],
+  [data-theme="dark"][data-accent="system"] {
+    --accent: AccentColor;
+    --accent-fg: AccentColor;
+    --on-accent: AccentColorText;
+  }
+}
+
+[data-accent="purple"] {
+  --accent: #7a3fc4;
+  --accent-fg: #7a3fc4;
+  --on-accent: #ffffff;
+}
+
+[data-theme="dark"][data-accent="purple"] {
+  --accent-fg: #b48cff;
+}
+
+[data-accent="pink"] {
+  --accent: #c4246f;
+  --accent-fg: #c4246f;
+  --on-accent: #ffffff;
+}
+
+[data-theme="dark"][data-accent="pink"] {
+  --accent-fg: #ff7ab8;
+}
+
+[data-accent="red"] {
+  --accent: #cc2b24;
+  --accent-fg: #cc2b24;
+  --on-accent: #ffffff;
+}
+
+[data-theme="dark"][data-accent="red"] {
+  --accent-fg: #ff7b72;
+}
+
+[data-accent="orange"] {
+  --accent: #b84f00;
+  --accent-fg: #b84f00;
+  --on-accent: #ffffff;
+}
+
+[data-theme="dark"][data-accent="orange"] {
+  --accent-fg: #ff9f43;
+}
+
+[data-accent="yellow"] {
+  --accent: #f2c200;
+  --accent-fg: #7d6200;
+  --on-accent: #1d1d1f;
+}
+
+[data-theme="dark"][data-accent="yellow"] {
+  --accent-fg: #f5cf40;
+}
+
+[data-accent="green"] {
+  --accent: #1e7d34;
+  --accent-fg: #1e7d34;
+  --on-accent: #ffffff;
+}
+
+[data-theme="dark"][data-accent="green"] {
+  --accent-fg: #4cc76a;
+}
+
+[data-accent="graphite"] {
+  --accent: #5f5f66;
+  --accent-fg: #5f5f66;
+  --on-accent: #ffffff;
+}
+
+[data-theme="dark"][data-accent="graphite"] {
+  --accent-fg: #b0b0b8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme] {
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+    --dur-slow: 0ms;
+  }
+}
