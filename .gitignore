@@ -1,0 +1,31 @@
+# Rust
+/target/
+src-tauri/gen/schemas/
+
+# Node / SvelteKit
+node_modules/
+/build/
+/.svelte-kit/
+/package/
+vite.config.*.timestamp-*
+
+# Tests
+/playwright-report/
+/test-results/
+/e2e/desktop/.wdio/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

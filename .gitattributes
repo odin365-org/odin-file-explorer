@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary
+src/lib/api/bindings/** linguist-generated=true
+pnpm-lock.yaml linguist-generated=true
