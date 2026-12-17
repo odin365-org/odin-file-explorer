@@ -138,6 +138,11 @@ impl Storage for S3Storage {
         }
         if p.ends_with('/') {
             self.op.delete_with(p).recursive(true).await?;
+            // Servers with real directories (SeaweedFS, some MinIO setups) ignore deleting a
+            // folder marker while the folder still has objects, so the empty folder stays
+            // listed. Delete the marker once more now that the folder is empty; on AWS this
+            // is a harmless no-op.
+            self.op.delete(p).await?;
         } else {
             self.op.delete(p).await?;
         }

@@ -27,7 +27,7 @@ src/lib/components/ Presentation only. May use stores and commands, never the ap
 src/lib/i18n/       Translations. en.ts is the source; bs.ts must have the same keys.
 src/lib/styles/     Design tokens. Components use tokens, never raw colours or sizes.
 e2e/                End-to-end tests (Playwright for the UI, WebdriverIO for the real app).
-docs/               Architecture notes and decisions.
+docs/               Architecture, design guidelines and decisions.
 ```
 
 The layer rules are enforced by ESLint and by the Rust crate graph, so a violation fails CI.
