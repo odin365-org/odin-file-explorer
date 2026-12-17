@@ -16,6 +16,7 @@ pub mod error;
 pub mod manager;
 pub mod model;
 pub mod path;
+pub mod preview;
 pub mod secrets;
 pub mod storage;
 pub mod transfers;

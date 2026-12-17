@@ -76,6 +76,11 @@ pub trait Storage: Send + Sync {
     /// A failed or cancelled transfer never leaves a partial target behind.
     async fn download_to(&self, path: &str, local_target: &Path, ctl: &TransferCtl) -> Result<()>;
 
+    /// Read up to `len` bytes of the file at `path`, starting at `offset`.
+    /// Fewer bytes come back at the end of the file, none past it. Previews use
+    /// this, so a huge file is only ever read in small pieces.
+    async fn read_range(&self, path: &str, offset: u64, len: u64) -> Result<Vec<u8>>;
+
     /// Stream `local_file` to `path`, replacing it if it exists.
     async fn upload_from(&self, local_file: &Path, path: &str, ctl: &TransferCtl) -> Result<()>;
 

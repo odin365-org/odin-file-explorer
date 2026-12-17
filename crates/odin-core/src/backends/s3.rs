@@ -122,6 +122,19 @@ impl Storage for S3Storage {
         }
     }
 
+    async fn read_range(&self, path: &str, offset: u64, len: u64) -> Result<Vec<u8>> {
+        let key = path.trim_start_matches('/');
+        if len == 0 {
+            return Ok(Vec::new());
+        }
+        // `limit` accepts the end of the object inside the range; a plain bounded range would not.
+        match self.op.read_with(key).range(offset..).limit(len).await {
+            Ok(buf) => Ok(buf.to_vec()),
+            Err(e) if e.kind() == opendal::ErrorKind::RangeNotSatisfied => Ok(Vec::new()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
     async fn create_dir(&self, parent: &str, name: &str) -> Result<String> {
         validate_name(name)?;
         let key = format!("{}/", join_key(parent, name));
