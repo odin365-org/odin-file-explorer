@@ -42,10 +42,12 @@ new feature fits in without its own style or its own buttons.
 | --- | --- | --- |
 | Title bar | native | Folder name. Drawn by the OS. |
 | Sidebar | `--sidebar-w` 216 px | Places, Drives, S3 connections, "Add connection". |
-| Toolbar | `--toolbar-h` 44 px | Back, forward, up · breadcrumbs · new folder, upload, download, delete · list/grid · search · ⋯ |
+| Toolbar | `--toolbar-h` 44 px | Back, forward, up · breadcrumbs · new folder, upload, download, delete, preview panel · list/grid · search · ⋯ |
 | Content | flexible | List (or grid). Empty state, error and drop zone use the same area. |
+| Preview panel | `--preview-w` 300 px | Optional, right of the list: preview and details of the cursor row. Hidden when the window is narrow. |
 | Status bar | `--statusbar-h` 26 px | Item count, selection and size, loading · transfers with progress (opens the panel). |
 | Layers | | Menu, transfers popover, palette, dialog, toast. One at a time; `Esc` closes the top one. |
+| Quick Look | `--quicklook-w` × `--quicklook-h`, 880 × 620 px | Floating preview of the cursor row over the list (`Space`). The list keeps the keyboard, so arrows move to the next file; `Space` or `Esc` closes it. |
 
 ## Tokens
 

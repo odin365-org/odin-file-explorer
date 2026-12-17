@@ -9,16 +9,19 @@ import Download from '@lucide/svelte/icons/download';
 import ExternalLink from '@lucide/svelte/icons/external-link';
 import Eye from '@lucide/svelte/icons/eye';
 import FolderPlus from '@lucide/svelte/icons/folder-plus';
+import PanelRight from '@lucide/svelte/icons/panel-right';
 import Pencil from '@lucide/svelte/icons/pencil';
 import Plug from '@lucide/svelte/icons/plug';
 import Plus from '@lucide/svelte/icons/plus';
 import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+import ScanEye from '@lucide/svelte/icons/scan-eye';
 import Search from '@lucide/svelte/icons/search';
 import Settings from '@lucide/svelte/icons/settings';
 import SquareCheck from '@lucide/svelte/icons/square-check';
 import Trash2 from '@lucide/svelte/icons/trash-2';
 import Upload from '@lucide/svelte/icons/upload';
 import { explorer } from '#lib/stores/explorer.svelte.ts';
+import { preview } from '#lib/stores/preview.svelte.ts';
 import { settings } from '#lib/stores/settings.svelte.ts';
 import { ui } from '#lib/stores/ui.svelte.ts';
 import * as actions from './actions';
@@ -173,6 +176,27 @@ export const commands: readonly Command[] = [
     run: () => explorer.selectAll(),
   },
   {
+    id: 'view.quickLook',
+    group: 'view',
+    label: () => 'commands.view.quickLook',
+    icon: ScanEye,
+    keys: { mac: 'Space', pc: 'Space' },
+    surfaces: ['context:items', 'palette'],
+    enabled: () => preview.quickLook || preview.entry !== null,
+    run: () => preview.toggleQuickLook(),
+  },
+  {
+    id: 'view.preview',
+    group: 'view',
+    label: () => 'commands.view.preview',
+    icon: PanelRight,
+    keys: { mac: 'Mod+Shift+P', pc: 'Alt+P' },
+    surfaces: ['toolbar', 'palette', 'more'],
+    enabled: () => true,
+    checked: () => preview.panel,
+    run: () => preview.togglePanel(),
+  },
+  {
     id: 'view.hidden',
     group: 'view',
     label: () => 'commands.view.hidden',
@@ -282,10 +306,11 @@ export function command(id: CommandId): Command {
 
 /** Menus from docs/DESIGN.md, "Menus". */
 export const menus = {
-  items: ['file.open', 'file.download', 'file.copyPath', '-', 'file.delete'],
+  items: ['file.open', 'view.quickLook', 'file.download', 'file.copyPath', '-', 'file.delete'],
   bg: ['file.newFolder', 'file.upload', '-', 'edit.selectAll', 'view.hidden', 'nav.refresh'],
   conn: ['conn.edit', 'conn.test', '-', 'conn.remove'],
   more: [
+    'view.preview',
     'view.hidden',
     'view.transfers',
     '-',

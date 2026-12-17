@@ -12,6 +12,14 @@ describe('shortcuts', () => {
     expect(formatKeys('Alt+ArrowLeft', false)).toBe('Alt+←');
     expect(formatKeys('Mod+Backspace', true)).toBe('⌘⌫');
     expect(formatKeys('F5', false)).toBe('F5');
+    expect(formatKeys('Space', true)).toBe('␣');
+    expect(formatKeys('Space', false)).toBe('Space');
+  });
+
+  it('matches the space bar without modifiers', () => {
+    expect(matches(key({ key: ' ', code: 'Space' }), 'Space', true)).toBe(true);
+    expect(matches(key({ key: ' ', shiftKey: true }), 'Space', false)).toBe(false);
+    expect(matches(key({ key: 's' }), 'Space', false)).toBe(false);
   });
 
   it('maps Mod to Command on macOS and Ctrl elsewhere', () => {

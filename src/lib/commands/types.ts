@@ -16,6 +16,8 @@ export type CommandId =
   | 'file.copyPath'
   | 'file.delete'
   | 'edit.selectAll'
+  | 'view.quickLook'
+  | 'view.preview'
   | 'view.hidden'
   | 'view.transfers'
   | 'conn.add'

@@ -1,7 +1,10 @@
 <script lang="ts">
   import { handleKeydown } from '#lib/commands/index.ts';
   import DialogHost from '../dialogs/DialogHost.svelte';
+  import { preview } from '#lib/stores/preview.svelte.ts';
   import FileList from '../explorer/FileList.svelte';
+  import PreviewPane from '../preview/PreviewPane.svelte';
+  import QuickLook from '../preview/QuickLook.svelte';
   import CommandPalette from './CommandPalette.svelte';
   import Sidebar from './Sidebar.svelte';
   import StatusBar from './StatusBar.svelte';
@@ -15,11 +18,15 @@
   <Sidebar />
   <main class="main">
     <Toolbar />
-    <FileList />
+    <div class="split">
+      <FileList />
+      {#if preview.panel}<PreviewPane />{/if}
+    </div>
     <StatusBar />
   </main>
 </div>
 
+<QuickLook />
 <CommandPalette />
 <DialogHost />
 <Toasts />

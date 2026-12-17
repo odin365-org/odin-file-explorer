@@ -12,6 +12,8 @@ interface Persisted {
   /** Look for a new version when the app starts. */
   autoUpdate: boolean;
   showHidden: boolean;
+  /** The preview panel beside the file list. */
+  previewPanel: boolean;
   sortKey: SortKey;
   sortDir: SortDir;
 }
@@ -24,6 +26,7 @@ const defaults: Persisted = {
   density: 'standard',
   autoUpdate: true,
   showHidden: false,
+  previewPanel: false,
   sortKey: 'name',
   sortDir: 'asc',
 };
@@ -45,6 +48,7 @@ class Settings {
   density = $state<Density>(this.#initial.density);
   autoUpdate = $state(this.#initial.autoUpdate);
   showHidden = $state(this.#initial.showHidden);
+  previewPanel = $state(this.#initial.previewPanel);
   sortKey = $state<SortKey>(this.#initial.sortKey);
   sortDir = $state<SortDir>(this.#initial.sortDir);
 
@@ -57,6 +61,7 @@ class Settings {
         density: this.density,
         autoUpdate: this.autoUpdate,
         showHidden: this.showHidden,
+        previewPanel: this.previewPanel,
         sortKey: this.sortKey,
         sortDir: this.sortDir,
       };
