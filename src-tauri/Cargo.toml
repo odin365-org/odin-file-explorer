@@ -7,6 +7,8 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 default-run = "odin-file-explorer"
+# The app ships as installers, never to crates.io.
+publish = false
 
 [lib]
 name = "odin_file_explorer_lib"
