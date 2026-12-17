@@ -36,6 +36,22 @@ fn storage() -> Option<S3Storage> {
     Some(S3Storage::new(&input.into_config("it".into()), &secret).expect("client"))
 }
 
+/// Some S3-compatible servers update listings shortly after a write or delete.
+/// Poll for up to 5 seconds instead of asserting on the first listing.
+async fn eventually<F, Fut>(mut check: F) -> bool
+where
+    F: FnMut() -> Fut,
+    Fut: std::future::Future<Output = bool>,
+{
+    for _ in 0..50 {
+        if check().await {
+            return true;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    false
+}
+
 fn uuid_like() -> u128 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -94,12 +110,18 @@ async fn upload_list_download_delete() {
 
     s3.delete(&dir).await.unwrap();
     assert!(
+        s3.stat(&key).await.unwrap().is_none(),
+        "object is gone immediately"
+    );
+    let folder_gone = eventually(|| async {
         list_sorted(&s3, "")
             .await
             .unwrap()
             .iter()
             .all(|e| e.name != "folder")
-    );
+    })
+    .await;
+    assert!(folder_gone, "deleted folder still listed after 5 s");
     s3.check().await.unwrap();
 }
 
