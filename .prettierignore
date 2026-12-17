@@ -1,0 +1,10 @@
+pnpm-lock.yaml
+build/
+.svelte-kit/
+target/
+src-tauri/gen/
+src-tauri/icons/
+src/lib/api/bindings/
+playwright-report/
+test-results/
+*.md
