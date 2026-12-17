@@ -1,0 +1,37 @@
+[package]
+name = "odin-core"
+description = "Storage abstraction (local filesystem + S3-compatible) for ODIN File Explorer. UI-agnostic."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[features]
+default = ["keyring"]
+# Store secrets in the OS keychain (macOS Keychain, Windows Credential Manager, Secret Service on Linux).
+keyring = ["dep:keyring"]
+# Derive TypeScript bindings (`cargo test -p odin-core --features ts export_bindings`).
+ts = ["dep:ts-rs"]
+
+[dependencies]
+async-trait.workspace = true
+futures.workspace = true
+keyring = { workspace = true, optional = true }
+opendal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+trash.workspace = true
+ts-rs = { workspace = true, optional = true }
+uuid.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+
+[lints]
+workspace = true
