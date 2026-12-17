@@ -5,7 +5,10 @@ and what a pull request needs before it can be merged.
 
 ## Setup
 
-1. Install Rust 1.95+, Node.js 22+, pnpm and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
+1. Install [rustup](https://rustup.rs) (it picks up the pinned toolchain from `rust-toolchain.toml`), Node.js 26+ (LTS)
+   and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS.
+   Node 26 no longer ships Corepack, so install pnpm 12 yourself: `npm install -g pnpm@12` or `brew install pnpm`.
+   pnpm 12 skips package versions younger than a day (`minimumReleaseAge`); that is intended.
 2. `pnpm install`
 3. `pnpm tauri dev` starts the app with hot reload.
 

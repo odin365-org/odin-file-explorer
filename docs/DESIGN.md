@@ -5,6 +5,9 @@ new feature fits in without its own style or its own buttons.
 
 - **Values:** [`src/lib/styles/tokens.css`](../src/lib/styles/tokens.css) is the single source
   for colours, type, spacing, radii, shadows and motion.
+- **Components:** [`src/lib/styles/ui.css`](../src/lib/styles/ui.css) is the one stylesheet for
+  every component (buttons, fields, menus, dialogs, list, status bar), built from the tokens.
+  Components use its classes and add no styles of their own.
 - **Actions:** the command registry in `src/lib/commands/` (see [Commands](#commands)).
 - **Visual reference:** the interactive mockup with the key screens, in light and dark, on
   macOS, Windows and Linux: [ODIN File Explorer design guidelines](https://claude.ai/artifact/Pz1WKf9FxRikxGSj7GKuwg)
@@ -73,7 +76,7 @@ carries `data-theme` (`light` | `dark`), `data-accent` and `data-density` (`stan
 | `--border`, `--border-strong` | Dividers and surface edges; field and secondary button borders |
 | `--fg`, `--fg-muted`, `--fg-subtle`, `--fg-disabled` | Text and icons, from primary to disabled |
 | `--accent`, `--accent-hover`, `--accent-fg`, `--on-accent` | Primary button, progress, accent text, text on accent |
-| `--danger`, `--danger-hover`, `--danger-fg` | Permanent delete button, error text, destructive menu items |
+| `--danger`, `--danger-hover`, `--danger-fg`, `--on-danger` | Permanent delete button, error text, destructive menu items, text on the danger button |
 | `--success-fg`, `--warning-fg` | Test passed, transfer done; server unreachable, conflict |
 | `--track`, `--scrim`, `--scrim-light` | Progress track; backdrop behind dialogs and the palette |
 

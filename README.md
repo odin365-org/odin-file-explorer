@@ -34,8 +34,8 @@ directly to your storage and needs no other server or service.
 
 Prerequisites:
 
-- [Rust](https://rustup.rs) 1.95 or newer
-- [Node.js](https://nodejs.org) 22 or newer and [pnpm](https://pnpm.io)
+- [rustup](https://rustup.rs) (installs the pinned Rust toolchain automatically)
+- [Node.js](https://nodejs.org) 26 or newer and [pnpm](https://pnpm.io) 12 (`npm install -g pnpm@12` or `brew install pnpm`)
 - The platform dependencies listed in the [Tauri prerequisites](https://tauri.app/start/prerequisites/)
 
 ```sh

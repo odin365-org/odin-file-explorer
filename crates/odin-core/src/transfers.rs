@@ -16,7 +16,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::path::numbered_name;
 use crate::storage::TransferCtl;
-use crate::{CoreError, EntryKind, ErrorInfo, Location, Result, SourceRef, StorageManager};
+use crate::{
+    CoreError, EntryKind, ErrorInfo, FileEntry, Location, Result, SourceRef, StorageManager,
+};
 
 /// Progress events are throttled to at most one per interval per transfer.
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
@@ -65,7 +67,10 @@ pub enum TransferState {
     Cancelled,
     /// The target exists and the policy was `Ask`.
     Conflict {
-        existing: String,
+        /// What is already at the target.
+        existing: FileEntry,
+        /// The file being transferred, when it could be read (for size and date).
+        incoming: Option<FileEntry>,
     },
     Failed {
         error: ErrorInfo,
@@ -298,9 +303,8 @@ impl TransferQueue {
         if let Some(existing) = dst.stat(&target).await? {
             match request.policy {
                 ConflictPolicy::Ask => {
-                    return Ok(TransferState::Conflict {
-                        existing: existing.path,
-                    });
+                    let incoming = src.stat(&request.source.path).await.ok().flatten();
+                    return Ok(TransferState::Conflict { existing, incoming });
                 }
                 ConflictPolicy::Skip => return Ok(TransferState::Skipped),
                 ConflictPolicy::Overwrite => {}
