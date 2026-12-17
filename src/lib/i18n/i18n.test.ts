@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, resolveLocale, translate } from './index.svelte';
+import { formatBytes, formatDate, resolveLocale, translate } from './index.svelte';
 import { bs } from './locales/bs';
 import { en } from './locales/en';
 
@@ -39,5 +39,12 @@ describe('i18n', () => {
     expect(formatBytes('en', 512)).toBe('512 B');
     expect(formatBytes('en', 2_400_000)).toBe('2.4 MB');
     expect(formatBytes('bs', 2_400_000)).toBe('2,4 MB');
+  });
+});
+
+describe('Bosnian formats', () => {
+  it('uses decimal comma and numeric dates', () => {
+    expect(formatBytes('bs', 1_842_311)).toBe('1,8 MB');
+    expect(formatDate('bs', new Date(2026, 11, 16, 9, 5).getTime())).toBe('16. 12. 2026. 09:05');
   });
 });

@@ -8,8 +8,40 @@ export type MessageKey = Leaves<Widen<typeof en>>;
 
 const catalogs: Record<Locale, MessageTree> = { en, bs };
 
-/** BCP-47 tags used for Intl formatting. */
+/**
+ * BCP-47 tags used for Intl formatting.
+ *
+ * Some webviews (Chromium-based WebView2, Playwright's Chromium) ship ICU without Bosnian
+ * number, date and collation data and silently fall back to English formats. Croatian has
+ * the same number format, plural rules and alphabet order, so it stands in where Bosnian
+ * data is missing. Dates in Bosnian are composed from numeric parts (see formatDate).
+ */
 const intlTags: Record<Locale, string> = { en: 'en', bs: 'bs-Latn-BA' };
+
+function hasNumberData(tag: string): boolean {
+  return new Intl.NumberFormat(tag).format(1.5) === '1,5';
+}
+
+const dataTags = new Map<Locale, string>();
+function dataTag(locale: Locale): string {
+  let tag = dataTags.get(locale);
+  if (!tag) {
+    tag =
+      locale === 'bs'
+        ? (['bs-Latn-BA', 'bs', 'hr-HR'].find(hasNumberData) ?? 'hr-HR')
+        : intlTags[locale];
+    dataTags.set(locale, tag);
+  }
+  return tag;
+}
+
+function collatorTag(locale: Locale): string {
+  if (locale !== 'bs') return intlTags[locale];
+  return (
+    ['bs-Latn-BA', 'bs', 'hr-HR'].find((t) => Intl.Collator.supportedLocalesOf(t).length > 0) ??
+    'hr-HR'
+  );
+}
 
 /**
  * Languages close enough to Bosnian that speakers prefer it over English:
@@ -48,7 +80,7 @@ const numberFormats = new Map<Locale, Intl.NumberFormat>();
 function numberFormat(locale: Locale): Intl.NumberFormat {
   let f = numberFormats.get(locale);
   if (!f) {
-    f = new Intl.NumberFormat(intlTags[locale], { maximumFractionDigits: 1 });
+    f = new Intl.NumberFormat(dataTag(locale), { maximumFractionDigits: 1 });
     numberFormats.set(locale, f);
   }
   return f;
@@ -91,13 +123,32 @@ export function formatBytes(locale: Locale, bytes: number): string {
 }
 
 const dateFormats = new Map<Locale, Intl.DateTimeFormat>();
-export function formatDate(locale: Locale, epochMs: number): string {
+function dateFormat(locale: Locale): Intl.DateTimeFormat {
   let f = dateFormats.get(locale);
   if (!f) {
-    f = new Intl.DateTimeFormat(intlTags[locale], { dateStyle: 'medium', timeStyle: 'short' });
+    f =
+      locale === 'bs'
+        ? new Intl.DateTimeFormat('en-GB', {
+            day: 'numeric',
+            month: 'numeric',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+          })
+        : new Intl.DateTimeFormat(intlTags[locale], { dateStyle: 'medium', timeStyle: 'short' });
     dateFormats.set(locale, f);
   }
-  return f.format(epochMs);
+  return f;
+}
+
+/** "16. 12. 2026. 14:05" in Bosnian, "Dec 16, 2026, 2:05 PM" in English. Local time. */
+export function formatDate(locale: Locale, epochMs: number): string {
+  const f = dateFormat(locale);
+  if (locale !== 'bs') return f.format(epochMs);
+  const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
+  for (const part of f.formatToParts(epochMs)) parts[part.type] = part.value;
+  return `${parts.day}. ${parts.month}. ${parts.year}. ${parts.hour}:${parts.minute}`;
 }
 
 /** Reactive i18n state. Reading `i18n.t(...)` in a component re-renders on language change. */
@@ -123,7 +174,7 @@ const collators = new Map<Locale, Intl.Collator>();
 function getCollator(locale: Locale): Intl.Collator {
   let c = collators.get(locale);
   if (!c) {
-    c = new Intl.Collator(intlTags[locale], { numeric: true, sensitivity: 'base' });
+    c = new Intl.Collator(collatorTag(locale), { numeric: true, sensitivity: 'base' });
     collators.set(locale, c);
   }
   return c;
