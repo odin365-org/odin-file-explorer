@@ -52,6 +52,9 @@
   --sidebar-w: 216px;
   --toolbar-h: 44px;
   --statusbar-h: 26px;
+  --preview-w: 300px;
+  --quicklook-w: 880px;
+  --quicklook-h: 620px;
   --icon-sm: 14px;
   --icon-md: 16px;
   --icon-lg: 20px;

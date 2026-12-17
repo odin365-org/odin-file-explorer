@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use futures::stream;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 
 use crate::path::validate_name;
 use crate::storage::{EntryStream, TransferCtl};
@@ -10,6 +10,8 @@ use crate::{CoreError, EntryKind, FileEntry, Place, PlaceKind, Result, Storage};
 
 const BATCH: usize = 512;
 const COPY_BUF: usize = 1024 * 1024;
+/// Upper bound for the buffer `read_range` reserves up front.
+const RANGE_PREALLOC: u64 = 4 * 1024 * 1024;
 
 /// Local filesystem backend. Paths are absolute OS paths.
 #[derive(Debug, Default, Clone)]
@@ -217,6 +219,15 @@ impl Storage for LocalStorage {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e.into()),
         }
+    }
+
+    async fn read_range(&self, path: &str, offset: u64, len: u64) -> Result<Vec<u8>> {
+        let p = Self::abs(path)?;
+        let mut file = tokio::fs::File::open(&p).await?;
+        file.seek(std::io::SeekFrom::Start(offset)).await?;
+        let mut buf = Vec::with_capacity(usize::try_from(len.min(RANGE_PREALLOC)).unwrap_or(0));
+        file.take(len).read_to_end(&mut buf).await?;
+        Ok(buf)
     }
 
     async fn create_dir(&self, parent: &str, name: &str) -> Result<String> {

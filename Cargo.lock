@@ -2782,6 +2782,7 @@ version = "0.1.0"
 dependencies = [
  "futures",
  "odin-core",
+ "percent-encoding",
  "serde",
  "serde_json",
  "sys-locale",

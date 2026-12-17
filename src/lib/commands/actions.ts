@@ -137,8 +137,10 @@ export function displayPath(location: Location, path: string): string {
   return `s3://${connection.bucket}/${root ? `${root}/` : ''}${path}`;
 }
 
-/** Copy an error's technical details, for a bug report or an admin. */
-/** Called from error states and toasts directly, so a refused clipboard becomes a toast here. */
+/**
+ * Copy an error's technical details, for a bug report or an admin. Called from error
+ * states and toasts directly, so a refused clipboard becomes a toast here.
+ */
 export async function copyErrorDetails(details: string): Promise<void> {
   try {
     await system.writeClipboard(details);

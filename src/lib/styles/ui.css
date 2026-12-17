@@ -1418,3 +1418,233 @@ input::placeholder {
   font-weight: var(--weight-medium);
   pointer-events: none;
 }
+/* ===== Pregled =====
+ * App: the preview panel and Quick Look are not in the mockup. They reuse its parts
+ * (dialog, state, code) and only add the layout of the preview itself.
+ */
+.split {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  container-type: inline-size;
+}
+.split > .content {
+  min-width: 0;
+}
+.pane {
+  width: var(--preview-w);
+  flex: none;
+  border-left: 1px solid var(--border);
+  background: var(--bg-window);
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+/* A narrow window keeps the room for the list. */
+@container (max-width: 560px) {
+  .pane {
+    display: none;
+  }
+}
+.pane > .state {
+  padding: var(--space-6);
+}
+.pane-view {
+  flex: none;
+  aspect-ratio: 4 / 3;
+  margin: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--bg-muted);
+  overflow: hidden;
+  display: flex;
+}
+.pane-view.is-tall {
+  aspect-ratio: 3 / 4;
+}
+.pane-name {
+  margin: 0 var(--space-3);
+  font-size: var(--text-md);
+  line-height: var(--lh-md);
+  font-weight: var(--weight-semibold);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.props {
+  margin: var(--space-3);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+.props dt {
+  color: var(--fg-muted);
+}
+.props dd {
+  margin: 0;
+  min-width: 0;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.pv {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.pv.is-fit {
+  padding: var(--space-4);
+}
+.pane-view .pv.is-fit {
+  padding: 0;
+}
+.pv > .state {
+  flex: 1;
+  padding: var(--space-4);
+}
+.pv-img,
+.pv-video {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+.pv-img[data-loading] {
+  visibility: hidden;
+}
+.pv-audio {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  color: var(--fg-subtle);
+}
+.pv-audio audio {
+  width: 100%;
+}
+.pv-text {
+  align-self: stretch;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  overflow: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+  color: var(--fg);
+  white-space: pre;
+  tab-size: 4;
+  user-select: text;
+}
+.pane-view .pv-text {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  overflow: hidden;
+}
+.pv-note {
+  margin: 0;
+  align-self: stretch;
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  color: var(--fg-muted);
+}
+.pv-pages {
+  align-self: stretch;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg-muted);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+/* --ratio (width / height) is set per page; a page fits the height of the preview. */
+.pv-page {
+  flex: none;
+  aspect-ratio: var(--ratio);
+  width: min(100%, calc((100cqh - 2 * var(--space-4)) * var(--ratio)));
+  height: auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+}
+.pv-page > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+/* The panel shows the first page whole, fitted to its box. */
+.pane-view .pv-pages {
+  padding: var(--space-2);
+  justify-content: center;
+}
+.pane-view .pv-page {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+}
+.dialog.quicklook {
+  z-index: var(--z-popover);
+  width: var(--quicklook-w);
+  height: var(--quicklook-h);
+}
+.ql-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.ql-head > .ic {
+  flex: none;
+  color: var(--fg-muted);
+}
+.ql-title {
+  flex: 1;
+  min-width: 0;
+}
+.ql-name {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: var(--lh-md);
+  font-weight: var(--weight-semibold);
+  color: var(--fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ql-meta {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  color: var(--fg-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ql-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  container-type: size;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  background: var(--bg-window);
+  overflow: hidden;
+}

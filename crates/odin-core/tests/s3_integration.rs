@@ -102,6 +102,18 @@ async fn upload_list_download_delete() {
     );
     assert!(s3.stat("folder/missing").await.unwrap().is_none());
 
+    // Previews read byte ranges, across the 8 MiB part boundary and past the end.
+    let start = 8 * 1024 * 1024 - 3;
+    let part = s3.read_range(&key, start, 10).await.unwrap();
+    assert_eq!(part, body[start as usize..start as usize + 10]);
+    let tail = s3
+        .read_range(&key, body.len() as u64 - 4, 100)
+        .await
+        .unwrap();
+    assert_eq!(tail, body[body.len() - 4..]);
+    let past = s3.read_range(&key, body.len() as u64, 10).await.unwrap();
+    assert!(past.is_empty());
+
     let out = tmp.path().join("out.bin");
     s3.download_to(&key, &out, &TransferCtl::noop())
         .await

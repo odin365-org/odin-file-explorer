@@ -5,6 +5,7 @@
   import { command, menus, run } from '#lib/commands/index.ts';
   import { i18n } from '#lib/i18n/index.svelte.ts';
   import { explorer } from '#lib/stores/explorer.svelte.ts';
+  import { preview } from '#lib/stores/preview.svelte.ts';
   import { settings, type SortKey } from '#lib/stores/settings.svelte.ts';
   import { ui } from '#lib/stores/ui.svelte.ts';
   import { fileKind } from '#lib/utils/kinds.ts';
@@ -170,6 +171,8 @@
         explorer.moveFocus(-pageSize, extend);
         break;
       case 'Escape':
+        // Quick Look closes itself on Escape; the selection stays.
+        if (preview.quickLook) return;
         if (explorer.filter) explorer.filter = '';
         else explorer.clearSelection();
         break;

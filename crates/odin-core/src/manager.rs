@@ -137,6 +137,19 @@ impl StorageManager {
         self.storage(source).await?.stat(path).await
     }
 
+    pub async fn read_range(
+        &self,
+        source: &SourceRef,
+        path: &str,
+        offset: u64,
+        len: u64,
+    ) -> Result<Vec<u8>> {
+        self.storage(source)
+            .await?
+            .read_range(path, offset, len)
+            .await
+    }
+
     pub async fn create_dir(&self, source: &SourceRef, parent: &str, name: &str) -> Result<String> {
         self.storage(source).await?.create_dir(parent, name).await
     }

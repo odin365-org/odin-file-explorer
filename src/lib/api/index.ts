@@ -6,6 +6,7 @@ export * as fs from './fs';
 export * as connections from './connections';
 export * as transfers from './transfers';
 export * as system from './system';
+export * as preview from './preview';
 export { AppError, toAppError } from './ipc';
 
 export type { ConflictPolicy } from './bindings/ConflictPolicy';

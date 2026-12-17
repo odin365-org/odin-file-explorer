@@ -56,6 +56,7 @@ function keyMatches(event: KeyboardEvent, key: string): boolean {
       k === key.toLowerCase() || (!/^[a-z]$/.test(k) && event.code === `Key${key.toUpperCase()}`)
     );
   }
+  if (key === 'Space') return event.key === ' ';
   if (key in CODES) return event.key === key || event.code === CODES[key];
   return event.key === key;
 }
@@ -83,6 +84,7 @@ const MAC_KEYS: Record<string, string> = {
   Backspace: '⌫',
   Delete: '⌦',
   Escape: '⎋',
+  Space: '␣',
 };
 
 const PC_KEYS: Record<string, string> = {

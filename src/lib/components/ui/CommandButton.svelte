@@ -22,12 +22,15 @@
   const label = $derived(i18n.t(cmd.label(ctx)));
   const keys = $derived(keysFor(cmd.keys, isMac));
   const title = $derived(keys ? `${label} (${formatKeys(keys, isMac)})` : label);
+  /** Toggles (e.g. the preview panel) show their state. */
+  const pressed = $derived(cmd.checked ? cmd.checked(ctx) : undefined);
 </script>
 
 <button
   type="button"
-  class="btn-icon"
+  class="btn-icon {pressed ? 'is-on' : ''}"
   aria-label={label}
+  aria-pressed={pressed}
   {title}
   disabled={!cmd.enabled(ctx)}
   data-command={id}

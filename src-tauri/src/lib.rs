@@ -4,6 +4,7 @@
 //! events. No file or S3 logic belongs here.
 
 mod commands;
+mod preview;
 mod state;
 
 use tauri::Manager;
@@ -18,6 +19,12 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     builder
+        .register_asynchronous_uri_scheme_protocol(preview::SCHEME, |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            tauri::async_runtime::spawn(async move {
+                responder.respond(preview::respond(&app, request).await);
+            });
+        })
         .setup(|app| {
             let state = state::AppState::init(app.handle())?;
             app.manage(state);

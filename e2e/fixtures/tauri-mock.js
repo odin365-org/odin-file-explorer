@@ -104,7 +104,153 @@
   }
   add(s3, 's3', 'Slike/', big);
 
+  add(local, 'local', `${HOME}/Pictures`, [
+    ['Kancelarija.jpg', 'file', 3_402_118, 3],
+    ['Tim 2026.png', 'file', 1_204_337, 8],
+    ['Sajam Sarajevo.jpg', 'file', 4_118_920, 20],
+  ]);
+  add(local, 'local', `${HOME}/Projekti`, [
+    ['README.md', 'file', 0, 1],
+    ['config.json', 'file', 0, 2],
+    ['server.log', 'file', 0, 0.3],
+  ]);
+
   const mapFor = (source) => (source.type === 'local' ? local : s3);
+
+  // ---- File contents for previews ----
+  // The app loads previews from convertFileSrc() URLs; here they are blob: URLs.
+  // Files with generated content get their real byte size, so range reads add up.
+
+  function hash(text) {
+    let h = 7;
+    for (const ch of text) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    return h;
+  }
+
+  /** A landscape "photo" in the colours of its name. */
+  function photo(name) {
+    const hue = hash(name) % 360;
+    const [w, h] = [1600, 1067];
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="hsl(${hue},55%,70%)"/><stop offset="1" stop-color="hsl(${(hue + 30) % 360},65%,88%)"/>
+</linearGradient></defs>
+<rect width="${w}" height="${h}" fill="url(#sky)"/>
+<circle cx="${w * 0.74}" cy="${h * 0.28}" r="${h * 0.09}" fill="hsl(45,95%,72%)"/>
+<path d="M0 ${h * 0.7} Q ${w * 0.25} ${h * 0.48} ${w * 0.5} ${h * 0.66} T ${w} ${h * 0.6} V ${h} H 0 Z" fill="hsl(${(hue + 120) % 360},30%,42%)"/>
+<path d="M0 ${h * 0.84} Q ${w * 0.35} ${h * 0.7} ${w * 0.7} ${h * 0.86} T ${w} ${h * 0.8} V ${h} H 0 Z" fill="hsl(${(hue + 140) % 360},35%,26%)"/>
+</svg>`;
+  }
+
+  /**
+   * A valid PDF of exactly `size` bytes (ASCII only, so string length equals byte length).
+   * A comment after the header pads it, so the listing keeps realistic sizes.
+   */
+  function pdf(title, pages, size) {
+    let out = buildPdf(title, pages, 0);
+    for (let i = 0; i < 3 && out.length !== size; i++) {
+      out = buildPdf(title, pages, size - out.length + padOf(out));
+    }
+    return out;
+  }
+
+  function padOf(pdfText) {
+    const m = /^%PDF-1\.4\n(%x*\n)?/.exec(pdfText);
+    return m?.[1]?.length ?? 0;
+  }
+
+  function buildPdf(title, pages, pad) {
+    const objects = [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    ];
+    const kids = [];
+    for (let p = 1; p <= pages; p++) {
+      const pageNo = objects.length + 1;
+      kids.push(`${pageNo} 0 R`);
+      const bars = [0, 1, 2, 3, 4, 5, 6, 7]
+        .map((i) => `0.85 g 60 ${640 - i * 34} ${300 + ((i * 53 + p * 31) % 170)} 12 re f`)
+        .join('\n');
+      const text = `BT /F1 26 Tf 60 760 Td (${title}) Tj ET\nBT /F1 13 Tf 60 726 Td (Stranica ${p} od ${pages}) Tj ET\n${bars}`;
+      objects.push(
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${pageNo + 1} 0 R >>`,
+      );
+      objects.push(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+    }
+    objects[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${pages} >>`;
+    let out = '%PDF-1.4\n';
+    if (pad >= 2) out += `%${'x'.repeat(pad - 2)}\n`;
+    const offsets = objects.map((body, i) => {
+      const at = out.length;
+      out += `${i + 1} 0 obj\n${body}\nendobj\n`;
+      return at;
+    });
+    const xref = out.length;
+    out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+    out += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+    out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+    return out;
+  }
+
+  const LOG_LINE = '2026-12-17 14:02:11 INFO  sync: 128 objekata provjereno, 0 izmjena\n';
+  /** Generated contents: "local:<path>" or "s3:<key>" -> text. */
+  const contents = new Map([
+    [
+      `local:${HOME}/Projekti/README.md`,
+      '# Projekti\n\nDokumentacija za projekte firme.\n\n- Ponude i ugovori: `Documents/Ugovori`\n- Fakture: `Documents/Fakture 2026`\n- Arhiva: S3 konekcija „Arhiva firme“\n',
+    ],
+    [
+      `local:${HOME}/Projekti/config.json`,
+      '{\n  "naziv": "ODIN File Explorer",\n  "jezik": "bs",\n  "tema": "sistem",\n  "konekcije": ["Arhiva firme"]\n}\n',
+    ],
+    [
+      `local:${HOME}/Projekti/server.log`,
+      LOG_LINE.repeat(Math.ceil((1.5 * 1024 * 1024) / LOG_LINE.length)),
+    ],
+    [
+      `local:${HOME}/.zshrc`,
+      'export PATH="$HOME/.cargo/bin:$PATH"\nalias ll="ls -la"\n'.padEnd(1_204, '#'),
+    ],
+    [
+      `local:${HOME}/Documents/Ponuda – Čelik d.o.o..pdf`,
+      pdf('Ponuda - Celik d.o.o.', 3, 1_842_311),
+    ],
+    [`local:${HOME}/Documents/Specifikacija mašine.pdf`, pdf('Specifikacija masine', 5, 3_120_778)],
+    ['s3:katalog-2026.pdf', pdf('Katalog 2026', 12, 15_800_442)],
+  ]);
+  const encoder = new TextEncoder();
+  for (const [id, text] of contents) {
+    const [kind, path] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
+    const source = kind === 'local' ? { type: 'local' } : { type: 's3', connectionId: 'c1' };
+    const e = findEntry(source, path);
+    if (e) e.size = encoder.encode(text).length;
+  }
+
+  function findEntry(source, path) {
+    const map = mapFor(source);
+    return (map.get(parentKey(source, path)) ?? []).find((e) => e.path === path) ?? null;
+  }
+
+  const previewUrls = new Map();
+  function convertFileSrc(target) {
+    let url = previewUrls.get(target);
+    if (url) return url;
+    const [kind, ...rest] = target.split('/');
+    const source =
+      kind === 'local' ? { type: 'local' } : { type: 's3', connectionId: rest.shift() };
+    const path = rest.join('/');
+    const e = findEntry(source, path);
+    const text = contents.get(`${kind}:${path}`);
+    let blob = new Blob([]);
+    if (text !== undefined) blob = new Blob([text]);
+    else if (e && /\.(jpe?g|png|webp|gif)$/i.test(e.name)) {
+      blob = new Blob([photo(e.name)], { type: 'image/svg+xml' });
+    }
+    url = URL.createObjectURL(blob);
+    previewUrls.set(target, url);
+    return url;
+  }
 
   function parentKey(source, path) {
     if (source.type === 's3') {
@@ -380,7 +526,7 @@
     unregisterCallback: (id) => callbacks.delete(id),
     runCallback: (id, data) => callbacks.get(id)?.(data),
     callbacks,
-    convertFileSrc: (path) => path,
+    convertFileSrc,
     invoke: async (cmd, args = {}) => {
       calls.push({ cmd, args });
       const handler = handlers[cmd];
