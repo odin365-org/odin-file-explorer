@@ -21,7 +21,13 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 1200, height: 760 } },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1200, height: 760 },
+        // Headless Chromium refuses clipboard writes unless granted; the app's WebViews allow
+        // them on a click. WebKit has no such permission and allows them on a click.
+        permissions: ['clipboard-read', 'clipboard-write'],
+      },
     },
     ...(CI || process.env.E2E_WEBKIT
       ? [

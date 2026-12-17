@@ -138,8 +138,14 @@ export function displayPath(location: Location, path: string): string {
 }
 
 /** Copy an error's technical details, for a bug report or an admin. */
+/** Called from error states and toasts directly, so a refused clipboard becomes a toast here. */
 export async function copyErrorDetails(details: string): Promise<void> {
-  await system.writeClipboard(details);
+  try {
+    await system.writeClipboard(details);
+  } catch (err) {
+    ui.error(err);
+    return;
+  }
   ui.notify('toast.detailsCopied', undefined, { icon: 'copy' });
 }
 
